@@ -1,0 +1,91 @@
+{
+  "purpose": "synthetic_demo_only",
+  "examples": [
+    {
+      "text": "Ввожу номер телефона, а получателя по нему приложение не находит.",
+      "keys": [
+        "recipient/not_found/phone"
+      ],
+      "reason": null
+    },
+    {
+      "text": "По номеру нашёл получателя, но его банка в списке нет.",
+      "keys": [
+        "recipient/not_found/bank"
+      ],
+      "reason": null
+    },
+    {
+      "text": "Жду СМС с кодом для перевода, но оно так и не пришло.",
+      "keys": [
+        "confirmation/missing_code/sms"
+      ],
+      "reason": null
+    },
+    {
+      "text": "До подтверждения не понимаю, какую комиссию возьмут за перевод.",
+      "keys": [
+        "confirmation/unclear_fee/fee"
+      ],
+      "reason": null
+    },
+    {
+      "text": "Нажимаю «Перевести», вижу ошибку. Перевод отклонён.",
+      "keys": [
+        "sending/rejected/transfer"
+      ],
+      "reason": null
+    },
+    {
+      "text": "Отправила перевод, приложение вернулось на главный экран. Не понимаю, прошли ли деньги.",
+      "keys": [
+        "result/unclear_status/transfer"
+      ],
+      "reason": null
+    },
+    {
+      "text": "Перевод прошёл, но теперь не могу скачать чек.",
+      "keys": [
+        "result/unavailable/receipt"
+      ],
+      "reason": null
+    },
+    {
+      "text": "С переводом что-то не так",
+      "keys": [],
+      "reason": "ambiguous"
+    },
+    {
+      "text": "Хочу планировать перевод на следующую неделю, такой функции нет",
+      "keys": [],
+      "reason": "outside_taxonomy"
+    },
+    {
+      "text": "Отправил, статус неясен и чек не скачивается",
+      "keys": [
+        "result/unclear_status/transfer",
+        "result/unavailable/receipt"
+      ],
+      "reason": null
+    },
+    {
+      "text": "Всё получилось, спасибо!",
+      "keys": [],
+      "reason": "no_complaint"
+    },
+    {
+      "text": "При отправке ошибка, перевод отклонён",
+      "keys": [
+        "sending/rejected/transfer"
+      ],
+      "reason": null
+    },
+    {
+      "text": "Отправил, теперь непонятно, прошёл ли перевод",
+      "keys": [
+        "result/unclear_status/transfer"
+      ],
+      "reason": null
+    }
+  ]
+}

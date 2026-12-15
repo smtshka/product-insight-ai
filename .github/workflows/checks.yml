@@ -1,0 +1,27 @@
+name: Проверка каркаса
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Подготовить одноразовый пароль базы
+        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
+      - name: Собрать приложение и дождаться готовности
+        run: docker compose up --build --wait --wait-timeout 120
+      - name: Проверить страницу и состояние приложения
+        run: |
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'id="root"'
+          curl -fsS http://127.0.0.1:8000/health/live | grep -q alive
+          curl -fsS http://127.0.0.1:8000/health/ready | grep -q ready
+      - name: Запустить тесты без внешнего API
+        run: docker compose exec -T -e RUN_DB_TESTS=1 app python -m pytest -p no:cacheprovider -q backend/tests
+      - name: Остановить тестовое окружение
+        if: always()
+        run: docker compose down --volumes
