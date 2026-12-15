@@ -84,16 +84,21 @@ def percent(n, total):
     return float(round(Decimal(100 * n) / total, 1))
 
 
+def session_owner(conn, request):
+    token = request.cookies.get(sessions.COOKIE, "")
+    owner = conn.scalar(text("""
+        SELECT id FROM sessions WHERE token_hash=:hash AND expires_at>clock_timestamp()
+    """), {"hash": sessions.token_hash(token)})
+    if not owner:
+        raise sessions.expired()
+    return owner
+
+
 @contextmanager
 def snapshot(request, run_id=None):
-    token = request.cookies.get(sessions.COOKIE, "")
     with request.app.state.engine.begin() as conn:
         conn.execute(text("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY"))
-        owner = conn.scalar(text("""
-            SELECT id FROM sessions WHERE token_hash=:hash AND expires_at>clock_timestamp()
-        """), {"hash": sessions.token_hash(token)})
-        if not owner:
-            raise sessions.expired()
+        owner = session_owner(conn, request)
         if run_id is None:
             yield conn, owner
             return
@@ -105,7 +110,7 @@ def snapshot(request, run_id=None):
         yield conn, run
 
 
-def summary(run, counts):
+def summary(run, counts, manual, total):
     n = run.eligible_count
     m = counts.get("succeeded", 0)
     return dict(receipt(run), period_from=run.period_from, period_to=run.period_to,
@@ -113,8 +118,23 @@ def summary(run, counts):
                 duplicate_policy=run.duplicate_policy,
                 counts={status: counts.get(status, 0) for status in STATUSES},
                 excluded_counts={s: counts.get(s, 0) for s in ("invalid", "excluded_duplicate")},
-                coverage=dict(machine_count=m, manual_count=0, total_count=m,
-                              remaining_count=n-m, machine_pct=percent(m, n), total_pct=percent(m, n)))
+                coverage=dict(machine_count=m, manual_count=manual, total_count=total,
+                              remaining_count=n-total, machine_pct=percent(m, n), total_pct=percent(total, n)))
+
+
+def summaries(conn, runs):
+    # Count each eligible row once even when both manual and machine decisions exist.
+    counts, manual, total = {}, {}, {}
+    for row in conn.execute(text("""
+        SELECT run_id,status,count(*) AS n,
+               count(*) FILTER (WHERE manual_at IS NOT NULL) AS edited,
+               count(*) FILTER (WHERE status='succeeded' OR manual_at IS NOT NULL) AS covered
+        FROM reviews WHERE run_id=ANY(:ids) GROUP BY run_id,status
+    """), {"ids": [r.id for r in runs]}):
+        counts.setdefault(row.run_id, {})[row.status] = row.n
+        manual[row.run_id] = manual.get(row.run_id, 0) + row.edited
+        total[row.run_id] = total.get(row.run_id, 0) + row.covered
+    return [summary(r, counts[r.id], manual[r.id], total[r.id]) for r in runs]
 
 
 @router.get("")
@@ -123,47 +143,71 @@ def history(request: Request):
         runs = conn.execute(text("""
             SELECT * FROM runs WHERE session_id=:owner ORDER BY created_at DESC,id
         """), {"owner": owner}).all()
-        counts = {}
-        for row in conn.execute(text("""
-            SELECT r.run_id,r.status,count(*) AS n FROM reviews r
-            JOIN runs a ON a.id=r.run_id WHERE a.session_id=:owner GROUP BY r.run_id,r.status
-        """), {"owner": owner}):
-            counts.setdefault(row.run_id, {})[row.status] = row.n
-        return dict(mode="demo", items=[summary(r, counts[r.id]) for r in runs])
+        return dict(mode="demo", items=summaries(conn, runs) if runs else [])
 
 
 @router.get("/{run_id}")
 def detail(run_id: UUID, request: Request):
     with snapshot(request, run_id) as (conn, run):
-        params = {"run": run.id}
-        counts = dict(conn.execute(text("""
-            SELECT status,count(*) FROM reviews WHERE run_id=:run GROUP BY status
-        """), params).all())
-        errors = dict(conn.execute(text("""
-            SELECT error_type,count(*) FROM reviews WHERE run_id=:run AND error_type IS NOT NULL
-            GROUP BY error_type
-        """), params).all())
-        uncertain = conn.scalar(text("""
-            SELECT count(*) FROM reviews WHERE run_id=:run AND current_reason IN ('ambiguous','outside_taxonomy')
-        """), params)
-        taxonomy = Taxonomy.model_validate(conn.scalar(text(
-            "SELECT content_json FROM taxonomies WHERE version=:v"), {"v": run.taxonomy_version}))
-        issues = {(i.category, i.subcategory, i.entity): i.id for i in
-                  conn.execute(text("SELECT * FROM issues WHERE run_id=:run"), params)}
-        directory = [dict(issue_id=issues[c.id, s.id, e.id], key=key, title=e.title,
-                          category=c.title, subcategory=s.title, definition=e.definition)
-                     for key, c, s, e in taxonomy.entries()]
-        sizes = dict(conn.execute(text("""
-            SELECT issue_id,count(*) FROM review_issues WHERE run_id=:run GROUP BY issue_id
-        """), params).all())
-        groups = [dict(i, count=sizes[i["issue_id"]],
-                       share_pct=percent(sizes[i["issue_id"]], run.eligible_count))
-                  for i in directory if i["issue_id"] in sizes]
-        groups.sort(key=lambda i: -i["count"])
-        return dict(summary(run, counts), taxonomy_version=run.taxonomy_version,
-                    rules_version=run.rules_version, issues=directory, groups=groups,
-                    needs_review_count=uncertain, error_counts=errors,
-                    budget=None, wait_reason=None, retry_at=None)
+        return run_detail(conn, run)
+
+
+def run_detail(conn, run):
+    params = {"run": run.id}
+    totals, = summaries(conn, [run])
+    errors = dict(conn.execute(text("""
+        SELECT error_type,count(*) FROM reviews WHERE run_id=:run AND error_type IS NOT NULL
+        GROUP BY error_type
+    """), params).all())
+    uncertain = conn.scalar(text("""
+        SELECT count(*) FROM reviews WHERE run_id=:run AND current_reason IN ('ambiguous','outside_taxonomy')
+    """), params)
+    taxonomy = Taxonomy.model_validate(conn.scalar(text(
+        "SELECT content_json FROM taxonomies WHERE version=:v"), {"v": run.taxonomy_version}))
+    issues = {(i.category, i.subcategory, i.entity): i.id for i in
+              conn.execute(text("SELECT * FROM issues WHERE run_id=:run"), params)}
+    directory = [dict(issue_id=issues[c.id, s.id, e.id], key=key, title=e.title,
+                      category=c.title, subcategory=s.title, definition=e.definition)
+                 for key, c, s, e in taxonomy.entries()]
+    sizes = dict(conn.execute(text("""
+        SELECT issue_id,count(*) FROM review_issues WHERE run_id=:run GROUP BY issue_id
+    """), params).all())
+    groups = [dict(i, count=sizes[i["issue_id"]],
+                   share_pct=percent(sizes[i["issue_id"]], run.eligible_count))
+              for i in directory if i["issue_id"] in sizes]
+    groups.sort(key=lambda i: -i["count"])
+    return dict(totals, taxonomy_version=run.taxonomy_version,
+                rules_version=run.rules_version, issues=directory, groups=groups,
+                needs_review_count=uncertain, error_counts=errors,
+                budget=None, wait_reason=None, retry_at=None)
+
+
+def review_items(conn, run_id, review_id=None):
+    row_filter = "AND r.id=:review" if review_id else ""
+    link_filter = "AND l.review_id=:review" if review_id else ""
+    params = {"run": run_id, "review": review_id}
+    rows = conn.execute(text(f"""
+        SELECT r.id,r.source_row,r.original_text,r.duplicate_of,d.source_row AS duplicate_row,
+               r.status,r.error_type,r.exclusion_reason,r.current_reason AS reason,r.manual_at
+        FROM reviews r LEFT JOIN reviews d ON d.id=r.duplicate_of AND r.run_id=d.run_id
+        WHERE r.run_id=:run {row_filter} ORDER BY r.source_row
+    """), params)
+    items = {r["id"]: dict(r, problems=[], classified=r["status"] == "succeeded" or r["manual_at"] is not None,
+                           needs_review=r["reason"] in ("ambiguous","outside_taxonomy"))
+             for r in rows.mappings()}
+    links = conn.execute(text(f"""
+        SELECT l.*,i.category,i.subcategory,i.entity FROM review_issues l
+        JOIN issues i ON i.id=l.issue_id AND i.run_id=l.run_id
+        WHERE l.run_id=:run {link_filter} ORDER BY i.category,i.subcategory,i.entity
+    """), params)
+    for link in links:
+        item = items[link.review_id]
+        start, end = link.quote_start, link.quote_end
+        item["problems"].append(dict(issue_id=link.issue_id, category=link.category,
+                                     subcategory=link.subcategory, entity=link.entity,
+                                     start=start, end=end, source=link.source,
+                                     quote=item["original_text"][start:end]))
+    return items
 
 
 @router.get("/{run_id}/reviews")
@@ -173,30 +217,10 @@ def reviews(run_id: UUID, request: Request, issue_id: UUID | None = None,
         if issue_id and not conn.scalar(text("SELECT 1 FROM issues WHERE id=:id AND run_id=:run"),
                                         {"id": issue_id, "run": run_id}):
             raise ApiError("not_found", "Группа не найдена.", 404)
-        rows = conn.execute(text("""
-            SELECT r.id,r.source_row,r.original_text,r.duplicate_of,d.source_row AS duplicate_row,
-                   r.status,r.error_type,r.exclusion_reason,r.current_reason AS reason,r.manual_at
-            FROM reviews r LEFT JOIN reviews d ON d.id=r.duplicate_of AND r.run_id=d.run_id
-            WHERE r.run_id=:run ORDER BY r.source_row
-        """), {"run": run_id})
-        items = {r["id"]: dict(r, problems=[], classified=r["status"] == "succeeded",
-                               needs_review=r["reason"] in ("ambiguous","outside_taxonomy"))
-                 for r in rows.mappings()}
-        links = conn.execute(text("""
-            SELECT l.*,i.category,i.subcategory,i.entity FROM review_issues l
-            JOIN issues i ON i.id=l.issue_id AND i.run_id=l.run_id
-            WHERE l.run_id=:run ORDER BY i.category,i.subcategory,i.entity
-        """), {"run": run_id})
-        for link in links:
-            item = items[link.review_id]
-            start, end = link.quote_start, link.quote_end
-            item["problems"].append(dict(issue_id=link.issue_id, category=link.category,
-                                         subcategory=link.subcategory, entity=link.entity,
-                                         start=start, end=end, source=link.source,
-                                         quote=item["original_text"][start:end]))
+        items = review_items(conn, run_id)
         selected = [r for r in items.values()
                     if (not issue_id or any(p["issue_id"] == issue_id for p in r["problems"]))
                     and (not status or r["status"] == status)
                     and (not needs_review or r["needs_review"])
-                    and (not unclassified or r["status"] in ("pending","processing","failed","budget_exceeded"))]
+                    and (not unclassified or (not r["classified"] and not r["exclusion_reason"]))]
         return dict(mode=run.mode, revision=run.revision, items=selected)

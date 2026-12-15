@@ -1,0 +1,61 @@
+.source-row mark { background:#eeeaff; color:inherit; border-bottom:1px solid #c8bffc }
+.edit-action, .selection button, .actions button { color:var(--accent); font-weight:600; padding:0; font-size:14px }
+.edit-action { margin-top:10px; padding:5px 0 }
+.edit-action:hover, .editor button:not(:disabled):hover { text-decoration:underline }
+.manual { color:#006451; background:#e2f6ee; border-radius:8px; padding:4px 9px; font-size:13px }
+.reports .sources .change-notice { padding:12px; background:#e6f7ef; color:#156348; margin:0 0 15px; border-radius:10px }
+.overview > .breakdown:not(.completion) { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:8px 24px; padding:14px 0 0; border:0; border-top:1px solid var(--line); font-size:14px; color:var(--muted) }
+.breakdown b { color:#24253b; margin-left:5px }
+.breakdown span:last-child { margin-left:auto; font-size:13px }
+.edit-log { margin:14px 0; padding:15px 25px; font-size:14px }
+.edit-log summary { cursor:pointer; font-weight:600; color:var(--accent) }
+.edit-log summary span { padding:2px 8px; background:#f0eeff; border-radius:10px }
+.edit-log > p { margin:15px 0 0; color:var(--muted) }
+.event { padding-top:16px; border-top:1px solid var(--line); margin-top:16px }
+.event > small { margin:2px 0 10px }
+.compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
+.compare > div { background:#f6f7fb; padding:13px 15px; border-radius:12px }
+.compare > div + div { background:#efedfceb }
+.decision { display:grid; gap:6px; overflow-wrap:anywhere }
+.decision p, .binding p, .chosen { white-space:pre-wrap }
+.decision small { display:inline; font-size:12px; margin-left:6px }
+.editor { box-sizing:border-box; width:min(660px,94vw); max-width:none; max-height:93dvh; margin:auto; padding:0; border:none; color:inherit; border-radius:20px; box-shadow:0 18px 70px #17153830; font-size:15px; overscroll-behavior:contain }
+.editor::backdrop { background:#19183065 }
+body:has(.editor[open]) { overflow:hidden }
+.edit-head, .edit-footer, .attach, .actions, .selection { display:flex; align-items:center; gap:12px }
+.edit-head, .edit-footer { background:white; padding:16px 25px; position:sticky; z-index:1 }
+.edit-head { justify-content:space-between; border-bottom:1px solid var(--line); top:0 }
+.edit-head h2 { margin:0 }
+.edit-head h2 span { color:var(--muted); font-weight:500; margin-left:4px }
+.edit-head button { font-size:26px; border-radius:9px; width:34px; line-height:34px; color:var(--muted); background:#f6f7fc }
+.edit-body { padding:20px 25px; overflow-wrap:anywhere }
+.edit-body label, .edit-body h3 { font-weight:650; font-size:16px; display:block; margin-bottom:5px }
+.edit-body h3, .edit-body label:not(:first-child) { margin-top:19px }
+.edit-body > p { color:var(--muted); font-size:14px }
+.editor textarea, .editor select { width:100%; min-width:0; padding:10px 12px; border-radius:10px; font:inherit; color:inherit; background:white; border:1px solid #d5d9e7 }
+.editor textarea { display:block; resize:vertical; margin:10px 0 5px; background:#fbfbff; font-size:16px; outline-color:var(--accent) }
+.editor textarea::selection { color:#211947; background:#dbd4ff }
+.editor :disabled { opacity:.55; cursor:not-allowed }
+.selection { justify-content:space-between; flex-wrap:wrap; color:var(--muted); font-size:13px; gap:3px }
+.chosen { margin-top:10px; background:#f1eeff; color:#4434a4; padding:8px 12px; border-radius:9px }
+.binding { border:1px solid var(--line); border-radius:10px; padding:12px 14px; margin-top:9px; font-size:14px }
+.binding small { display:inline; color:#5444c5; background:#f2effe; padding:3px 7px; border-radius:8px; white-space:nowrap }
+.binding p { margin:5px 0 8px }
+.actions button:last-child { color:#a23547 }
+.attach { margin:12px 0 4px }
+.attach button { background:#eeebff; color:#503fc3; font-weight:600; padding:11px 16px; border-radius:10px; white-space:nowrap }
+.edit-footer { justify-content:flex-end; border-top:1px solid var(--line); bottom:0 }
+.conflict { color:#704504; background:#fff6e3; border:1px solid #f3dfb2; padding:14px; border-radius:12px; font-size:14px }
+.conflict .decision { margin-top:7px }
+@media (max-width:760px) {
+  .breakdown span:last-child { margin-left:0 }
+  .compare { grid-template-columns:minmax(0,1fr) }
+  .edit-head h2 { font-size:19px }
+  .edit-body, .edit-head, .edit-footer { padding:14px }
+  .edit-footer .primary { padding:9px 13px }
+  .attach { flex-direction:column; gap:8px }
+  .attach button { width:100% }
+  .actions { flex-wrap:wrap; gap:12px }
+  .selection button, .actions button { padding:5px 0 }
+  .editor select { font-size:16px }
+}

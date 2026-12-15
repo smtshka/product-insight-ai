@@ -1,0 +1,213 @@
+import { useEffect, useRef, useState } from "react";
+import type { KeyboardEvent } from "react";
+import type { Issue, Review, Run } from "./RunScreen";
+
+export const reasons = { no_complaint: "Без жалобы", ambiguous: "Неоднозначно", outside_taxonomy: "Вне справочника" };
+export const sources = { manual: "Вручную", demo: "Демо", live: "Модель" };
+export type Problem = { issue_id: string; start: number; end: number; quote: string; source: keyof typeof sources };
+export type Decision = { reason: keyof typeof reasons | null; problems: Problem[]; source_row: number };
+export type Edit = { revision: number; created_at: string; actor: string; before_json: Decision; after_json: Decision };
+export type Result = { revision: number; summary: Run; review: Review; affected_issue_ids: string[] };
+
+const title = (issues: Issue[], id: string) => issues.find(issue => issue.issue_id === id)?.title;
+
+function DecisionView({ state, issues }: { state: Decision; issues: Issue[] }) {
+  return <div className="decision">
+    {state.problems.map(p => <div key={p.issue_id}>
+      <b>{title(issues, p.issue_id)}</b> · {sources[p.source]}
+      <p>«{p.quote}» <small>Символы {p.start+1}–{p.end}</small></p>
+    </div>)}
+    {state.reason && <span>{reasons[state.reason]}</span>}
+    {!state.reason && !state.problems.length && "Без решения"}
+  </div>;
+}
+
+export function EditLog({ edits, issues }: { edits: Edit[]; issues: Issue[] }) {
+  return <details className="edit-log panel">
+    <summary>История правок <span>{edits.length}</span></summary>
+    {!edits.length && <p>Ручных изменений пока нет.</p>}
+    {edits.slice().reverse().map(e => <div className="event" key={e.revision}>
+      <b>Строка № {e.after_json.source_row}</b> · Версия {e.revision}
+      <small>{new Date(e.created_at).toLocaleString("ru-RU")} · {e.actor}</small>
+      <div className="compare">
+        <div><small>До правки</small><DecisionView issues={issues} state={e.before_json}/></div>
+        <div><small>После правки</small><DecisionView issues={issues} state={e.after_json}/></div>
+      </div>
+    </div>)}
+  </details>;
+}
+
+// Textareas count UTF-16 units and normalize CRLF to LF. The server slices the original by code point.
+function offset(chars: string[], units: number) {
+  let index = 0;
+  while (units > 0 && index < chars.length) {
+    const ch = chars[index++];
+    if (ch === "\r" && chars[index] === "\n") index++;
+    units -= ch.length;
+  }
+  return units === 0 ? index : -1;
+}
+
+// Chrome may leave the caret stationary in a read-only textarea. Move by
+// grapheme so Shift+Arrow never splits an emoji or a combining sequence.
+function moveCaret(event: KeyboardEvent<HTMLTextAreaElement>) {
+  if (event.altKey || event.ctrlKey || event.metaKey ||
+      !["ArrowLeft", "ArrowRight"].includes(event.key) || !("Segmenter" in Intl)) return;
+  event.preventDefault();
+  const field = event.currentTarget;
+  const { selectionStart: a, selectionEnd: b, selectionDirection, value } = field;
+  const right = event.key === "ArrowRight";
+  if (a !== b && !event.shiftKey) {
+    const position = right ? b : a;
+    field.setSelectionRange(position, position);
+    return;
+  }
+  const [anchor, focus] = selectionDirection === "backward" ? [b, a] : [a, b];
+  const segments = new Intl.Segmenter("ru", { granularity: "grapheme" }).segment(value);
+  const part = segments.containing(right ? focus : focus - 1);
+  if (!part) return;
+  const next = right ? part.index + part.segment.length : part.index;
+  const fixed = event.shiftKey ? anchor : next;
+  field.setSelectionRange(Math.min(fixed,next), Math.max(fixed,next), next < fixed ? "backward" : "forward");
+}
+
+export function ReviewEditor({ initial, current, version, run, cancel, saved, reload, syncError }: {
+  initial: Review; current: Review; version: number; run: Run; cancel: () => void;
+  saved: (value: Result) => void; reload: (version: number) => void; syncError: string;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const input = useRef<HTMLTextAreaElement>(null);
+  const [problems, setProblems] = useState(initial.problems);
+  const [reason, setReason] = useState(initial.reason);
+  const [key, setKey] = useState("");
+  const [selection, setSelection] = useState({ start: 0, end: 0 });
+  const [waitingFor, setWaitingFor] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const conflict = version !== run.revision || waitingFor > version;
+  const waiting = waitingFor > run.revision;
+  const original = initial.original_text ?? "";
+  const chars = Array.from(original);
+  const { start, end } = selection;
+  const quote = chars.slice(start, end).join("");
+  const valid = start >= 0 && end > start && end-start <= 120 && !!quote.trim();
+  const available = run.issues.filter(i => !problems.some(p => p.issue_id === i.issue_id));
+
+  useEffect(() => {
+    const node = dialog.current!;
+    const field = input.current!;
+    // Native select also covers selection handles and programmatic selection
+    // without depending on React's keyboard and pointer event synthesis.
+    field.addEventListener("select", capture);
+    node.showModal();
+    return () => {
+      field.removeEventListener("select", capture);
+      node.close();
+    };
+  }, []);
+
+  function capture() {
+    const field = input.current!;
+    setSelection({ start: offset(chars, field.selectionStart), end: offset(chars, field.selectionEnd) });
+  }
+
+  function attribution(p: Problem) {
+    const same = current.problems.find(link =>
+      link.issue_id === p.issue_id && link.start === p.start && link.end === p.end);
+    return sources[same?.source ?? "manual"];
+  }
+
+  function assign(id: string) {
+    if (!valid || !id) return;
+    const existing = current.problems.find(p => p.issue_id === id && p.start === start && p.end === end);
+    const next: Problem = existing ?? { issue_id: id, start, end, quote, source: "manual" };
+    setProblems(prev => [...prev.filter(p => p.issue_id !== id), next]);
+    if (reason === "no_complaint") setReason(null);
+    setKey("");
+    setError("");
+  }
+
+  async function submit() {
+    if (saving || waiting) return;
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/v1/runs/" + run.run_id + "/reviews/" + initial.id, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "X-Product-Insight": "1" },
+        signal: AbortSignal.timeout(15000),
+        body: JSON.stringify({ expected_revision: run.revision, reason,
+          problems: problems.map(({ issue_id, start, end }) => ({ issue_id, start, end })) }),
+      });
+      const value = await response.json();
+      if (response.status === 409 && value.error.code === "revision_conflict") {
+        setWaitingFor(value.error.current_revision);
+        reload(value.error.current_revision);
+        dialog.current?.scrollTo(0,0);
+      } else if (!response.ok) {
+        setError(value.error.message);
+      } else {
+        saved(value);
+      }
+    } catch { setError("Сервер не подтвердил сохранение. Черновик сохранён в этом окне. Повторите запрос."); }
+    finally { setSaving(false); }
+  }
+
+  return <dialog className="editor" ref={dialog} aria-labelledby="edit-title"
+    onCancel={e => { e.preventDefault(); if (!saving) cancel(); }}>
+    <div className="edit-head"><h2 id="edit-title">Проверка отзыва <span>№ {initial.source_row}</span></h2>
+      <button aria-label="Закрыть" disabled={saving} onClick={cancel}>×</button></div>
+    <div className="edit-body">
+      {conflict && <div role="alert" className="conflict">
+        <b>Другая вкладка изменила разбор</b>
+        {waiting ? <p>{syncError || "Загружаем актуальную версию…"}</p> : <>
+          <p>Сохранена версия {run.revision}. Ниже показан ваш черновик. Повторное применение заменит все назначения этой строки.</p>
+          <DecisionView state={current} issues={run.issues} />
+        </>}
+      </div>}
+      <label htmlFor="evidence">Исходный отзыв</label>
+      <p>Выделите фрагмент, который подтверждает проблему. Проверьте его смысл в контексте отзыва.</p>
+      <textarea id="evidence" readOnly ref={input} value={original} rows={3}
+        onKeyDown={moveCaret} onKeyUp={capture} onMouseUp={capture}/>
+      <div className="selection">
+        <span>{valid ? "Выделено " + (end-start) + " из 120 символов" :
+          end !== start ? "Нужно от 1 до 120 символов, включая текст" : "Фрагмент не выбран"}</span>
+        {chars.length <= 120 && <button onClick={() => { input.current?.select(); capture(); }}>Выделить весь отзыв</button>}
+      </div>
+      {valid && <div className="chosen">«{quote}»</div>}
+      <h3>{conflict ? "Ваш вариант" : "Назначенные проблемы"}</h3>
+      {problems.length === 0 && <p>Назначений нет. Добавьте проблему или выберите причину ниже.</p>}
+      {problems.map(p => <div className="binding" key={p.issue_id}>
+        <div><b>{title(run.issues,p.issue_id)}</b> <small>{attribution(p)}</small>
+          <p>«{p.quote}»</p></div>
+        <div className="actions">
+          <button disabled={!valid || saving} onClick={() => assign(p.issue_id)}>Заменить цитату</button>
+          <button disabled={saving} onClick={() => setProblems(problems.filter(x => x !== p))}>Удалить</button>
+        </div>
+      </div>)}
+      {!!available.length && <div className="attach">
+        <select aria-label="Добавить проблему" disabled={saving} value={key} onChange={e => setKey(e.target.value)}>
+          <option value="">Выберите проблему</option>
+          {available.map(i => <option key={i.issue_id} value={i.issue_id}>{i.title}</option>)}
+        </select>
+        <button disabled={!key || !valid || saving} onClick={() => assign(key)}>+ Добавить</button>
+      </div>}
+      {key && <p>{available.find(i => i.issue_id === key)?.definition}</p>}
+      <label htmlFor="reason">{problems.length ? "Есть ещё жалоба без назначения?" : "Причина отсутствия назначений"}</label>
+      <select id="reason" value={reason ?? ""} disabled={saving}
+        onChange={e => setReason(e.target.value as Review["reason"] || null)}>
+        <option value="">{problems.length ? "Нет" : "Выберите причину"}</option>
+        {!problems.length && <option value="no_complaint">{reasons.no_complaint}</option>}
+        <option value="ambiguous">{reasons.ambiguous}</option>
+        <option value="outside_taxonomy">{reasons.outside_taxonomy}</option>
+      </select>
+      {error && <div className="import-error" role="alert">{error}</div>}
+    </div>
+    <div className="edit-footer">
+      <button disabled={saving} onClick={cancel}>Отмена</button>
+      <button className="primary" disabled={saving || waiting || (!problems.length && !reason)} onClick={submit}>
+        {saving ? "Сохраняем…" : conflict ? "Применить мой вариант" : "Сохранить правку"}
+      </button>
+    </div>
+  </dialog>;
+}

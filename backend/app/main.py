@@ -3,6 +3,7 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request, Response
+from fastapi.exceptions import RequestValidationError
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
@@ -13,7 +14,7 @@ from .classification import CallLimits
 from .database import is_ready, make_engine
 from .errors import ApiError, api_error
 from .import_api import router
-from . import runs, worker
+from . import edits, runs, worker
 
 
 async def cleanup_sessions(engine):
@@ -58,6 +59,11 @@ def create_app(engine: Engine | None = None, *, workers: bool = True) -> FastAPI
     app.add_exception_handler(ApiError, api_error)
     app.include_router(router)
     app.include_router(runs.router)
+    app.include_router(edits.router)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request: Request, exc):
+        return await api_error(request, ApiError("invalid_request", "Проверьте параметры запроса."))
 
     @app.middleware("http")
     async def private_api(request, call_next):

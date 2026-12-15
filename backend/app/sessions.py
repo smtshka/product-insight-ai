@@ -48,10 +48,14 @@ def session(request: Request, response: Response):
                 journeys=["phone_transfer"], allowed_datasets=[])
 
 
-def authorize_upload(request: Request):
+def check_origin(request: Request):
     if (request.headers.get("origin") != configured_origin(request)
             or request.headers.get(HEADER) != "1"):
         raise ApiError("invalid_origin", "Обновите страницу и повторите отправку.", 403)
+
+
+def authorize_upload(request: Request):
+    check_origin(request)
     token = request.cookies.get(COOKIE, "")
     with request.app.state.engine.begin() as conn:
         row = conn.execute(text(

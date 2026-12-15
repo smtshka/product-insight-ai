@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import { EditLog, ReviewEditor, reasons, sources as origins } from "./ReviewEditor";
+import type { Decision, Edit, Result } from "./ReviewEditor";
+import "./edits.css";
 import { Glyph } from "./ImportScreen";
 
 const states = {
@@ -8,29 +11,30 @@ const states = {
 type Entry = {
   run_id: string; created_at: string; period_from: string; period_to: string;
   status: keyof typeof states; eligible_count: number; revision: number; mode: "demo";
-  coverage: { machine_count: number; remaining_count: number };
+  coverage: {
+    machine_count: number; manual_count: number; total_count: number; remaining_count: number;
+    machine_pct: number; total_pct: number;
+  };
   counts: { pending: number; processing: number; failed: number; budget_exceeded: number };
   duplicate_policy: "first_only" | "keep_all";
   stop_reason: string | null;
 };
-type Issue = { issue_id: string; title: string; category: string; definition: string };
-type Run = Entry & {
+export type Issue = { issue_id: string; title: string; category: string; definition: string };
+export type Run = Entry & {
   groups: (Issue & { count: number; share_pct: number })[];
   issues: Issue[]; needs_review_count: number;
   excluded_counts: { invalid: number; excluded_duplicate: number };
 };
-const reasons = { no_complaint: "Без жалобы", ambiguous: "Неоднозначно", outside_taxonomy: "Вне справочника" };
 const statuses = {
   pending: "Ожидает", processing: "В обработке", failed: "Ошибка обработки",
   budget_exceeded: "Исчерпан бюджет", excluded_duplicate: "Исключён дубликат", invalid: "Исключено",
 };
-type Review = {
+export type Review = Decision & {
   id: string; source_row: number; original_text: string | null; duplicate_row: number | null;
-  reason: keyof typeof reasons | null; needs_review: boolean; exclusion_reason: string | null;
+  manual_at: string | null; classified: boolean; error_type: string | null; needs_review: boolean; exclusion_reason: string | null;
   status: keyof typeof statuses | "succeeded";
-  problems: { issue_id: string; quote: string }[];
 };
-type Report = { run: Run; rows?: Review[] };
+type Report = { run: Run; rows: Review[]; edits?: Edit[] };
 const active = (r: Entry) => r.status === "queued" || r.status === "running";
 const date = (d: string) => d.split("-").reverse().join(".");
 const period = (r: Entry) => date(r.period_from) + " – " + date(r.period_to);
@@ -38,6 +42,7 @@ const created = (r: Entry) => new Date(r.created_at).toLocaleString("ru-RU", {
   day: "numeric", month: "long", hour: "2-digit", minute: "2-digit",
 });
 
+class StaleResponse extends Error {}
 class AccessError extends Error {}
 
 async function get<T,>(url: string, signal: AbortSignal): Promise<T> {
@@ -49,7 +54,7 @@ async function get<T,>(url: string, signal: AbortSignal): Promise<T> {
 }
 
 // One outstanding poll per screen. Never merge rows and summary from different revisions.
-function usePolling<T>(read: (signal: AbortSignal) => Promise<T>, more: (data: T) => boolean) {
+function usePolling<T>(read: (signal: AbortSignal) => Promise<T>, more: (data: T) => boolean, refresh = 0) {
   const [data, setData] = useState<T>();
   const [error, setError] = useState("");
   useEffect(() => {
@@ -72,14 +77,14 @@ function usePolling<T>(read: (signal: AbortSignal) => Promise<T>, more: (data: T
           setError(e.message);
           return;
         }
-        setError("Нет связи с сервером. Повторяем запрос каждые 2 секунды.");
+        if (!(e instanceof StaleResponse)) setError("Нет связи с сервером. Повторяем запрос каждые 2 секунды.");
       } finally { clearTimeout(timeout); }
       timer = window.setTimeout(poll, 2000);
     }
     void poll();
     return () => { closed = true; request.abort(); clearTimeout(timer); };
-  }, []);
-  return { data, error };
+  }, [refresh]);
+  return { data, error, setData };
 }
 
 function Badge({ run }: { run: Entry }) {
@@ -102,27 +107,51 @@ export function History({ open }: { open: (id: string) => void }) {
         <button key={run.run_id} onClick={() => open(run.run_id)}>
           <span><small>{created(run)}</small><b>Переводы по номеру телефона</b></span>
           <span><small>Период отзывов</small>{period(run)}</span>
-          <span><small>Разобрано</small>{run.coverage.machine_count} из {run.eligible_count}</span>
+          <span><small>Разобрано</small>{run.coverage.total_count} из {run.eligible_count}</span>
           <Badge run={run}/><Glyph name="arrow"/>
         </button>)}</div>)}
   </div>;
 }
 
-function Source({ row, issues }: { row: Review; issues: Issue[] }) {
-  return <div className="source-row">
+function Highlight({ row, selected }: { row: Review; selected: string }) {
+  const value = row.original_text;
+  if (!value?.trim()) return <em>Пустое поле</em>;
+  const points = Array.from(value);
+  const links = row.problems.filter(p => !selected || p.issue_id === selected);
+  const limits = [...new Set([0, ...links.flatMap(p => [p.start, p.end]), points.length])].sort((a,b) => a-b);
+  return <>{limits.slice(1).map((end,i) => {
+    const start = limits[i];
+    const part = points.slice(start,end).join("");
+    return links.some(p => p.start <= start && p.end >= end) ? <mark key={start}>{part}</mark> : part;
+  })}</>;
+}
+
+const failures: Record<string,string> = {
+  configuration_unavailable: "Недоступны правила", invalid_output: "Ошибка результата",
+  lease_expired: "Истёк срок обработки", run_budget: "Лимит запуска", daily_budget: "Дневной лимит",
+};
+
+function Source({ row, issues, selected, edit }: {
+  row: Review; issues: Issue[]; selected: string; edit?: () => void;
+}) {
+  return <div className="source-row" data-row={row.source_row}>
     <span className="row-number">№ {row.source_row}</span>
     <div>
-      <p>{row.original_text?.trim() ? row.original_text : <em>Пустое поле</em>}</p>
+      <p><Highlight row={row} selected={selected}/></p>
       <div className="assignments">
         {row.problems.map(p => <div key={p.issue_id} className="assignment">
-          <strong>{issues.find(i => i.issue_id === p.issue_id)?.title}</strong>
+          <strong>{issues.find(i => i.issue_id === p.issue_id)?.title}</strong> · {origins[p.source]}
           <span>«{p.quote}»</span>
         </div>)}
         {row.reason && <span className={row.needs_review ? "excluded" : "neutral"}>{reasons[row.reason]}</span>}
         {row.status !== "succeeded" && <span className="excluded">{statuses[row.status]}
+          {row.error_type && " · " + (failures[row.error_type] ?? "Сбой автоматического этапа")}
           {row.status === "invalid" && (row.exclusion_reason === "non_text" ? " · Не текст" : " · Пустая строка")}</span>}
+        {row.manual_at && <span className="manual">Ручное решение</span>}
         {row.duplicate_row && <span className="neutral">Копия строки {row.duplicate_row}</span>}
       </div>
+      {edit && !row.exclusion_reason && <button className="edit-action" onClick={edit}>
+        {row.classified ? "Проверить и исправить" : "Разметить вручную"}</button>}
     </div>
   </div>;
 }
@@ -136,15 +165,48 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
       requestAnimationFrame(() => sources.current?.scrollIntoView({ block: "start" }));
     }
   }
-  const { data, error } = usePolling<Report>(async signal => {
+  const [editing, setEditing] = useState<{ row: Review; version: number }>();
+  const [notice, setNotice] = useState("");
+  const [refresh, setRefresh] = useState(0);
+  const floor = useRef(0);
+  function reload(revision: number) {
+    floor.current = Math.max(floor.current, revision);
+    setRefresh(n => n + 1);
+  }
+  const { data, error, setData } = usePolling<Report>(async signal => {
     const run = await get<Run>("/" + id, signal);
-    const rows = await get<{ items: Review[]; revision: number }>("/" + id + "/reviews", signal);
-    return { run, rows: rows.revision === run.revision ? rows.items : undefined };
-  }, report => active(report.run) || !report.rows);
+    if (run.run_id !== id || run.revision < floor.current) throw new StaleResponse();
+    const [rows, edits] = await Promise.all([
+      get<{ items: Review[]; revision: number }>("/" + id + "/reviews", signal),
+      active(run) ? undefined : get<{ items: Edit[]; revision: number }>("/" + id + "/edits", signal),
+    ]);
+    if (signal.aborted) throw new StaleResponse();
+    floor.current = Math.max(floor.current, run.revision, rows.revision, edits?.revision ?? 0);
+    if (run.revision !== floor.current || rows.revision !== run.revision ||
+      (edits && edits.revision !== run.revision)) throw new StaleResponse();
+    return { run, rows: rows.items, edits: edits?.items };
+  }, report => active(report.run), refresh);
   const run = data?.run;
   const rows = data?.rows;
+  const current = rows?.find(r => r.id === editing?.row.id);
   const selected = run?.groups.find(g => g.issue_id === filter);
+  function saved(value: Result) {
+    if (!data || value.revision < floor.current || value.summary.run_id !== id) {
+      reload(floor.current);
+      return;
+    }
+    const names = value.summary.issues.filter(i => value.affected_issue_ids.includes(i.issue_id)).map(i => i.title);
+    const changed = value.revision !== data.run.revision;
+    setNotice("Строка № " + value.review.source_row + (changed ?
+      (names.length ? ". Обновлены группы «" + names.join("», «") + "»." : ". Решение сохранено.") :
+      ". Изменений нет."));
+    if (selected && !value.summary.groups.some(g => g.issue_id === filter)) setFilter("");
+    setData({ run: value.summary, rows: data.rows.map(r => r.id === value.review.id ? value.review : r) });
+    setEditing(undefined);
+    reload(value.revision);
+  }
   const visible = rows?.filter(row => !filter || (filter === "check" ? row.needs_review :
+    filter === "missing" ? !row.classified && !row.exclusion_reason :
     filter === "excluded" ? !!row.exclusion_reason : row.problems.some(p => p.issue_id === filter)));
   return <div className="reports">
     <button className="link back" onClick={back}>← История запусков</button>
@@ -156,27 +218,34 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
           ? "Только первые совпадения" : "С учётом копий"}</p></div>
         <Badge run={run}/>
       </div>
-      <section className="panel overview" aria-live="polite">
+      <section className="panel overview" data-revision={run.revision} aria-live="polite">
         <div className="completion">
-          <div><b>Разобрано {run.coverage.machine_count} из {run.eligible_count}</b>
+          <div><b>Разобрано {run.coverage.total_count} из {run.eligible_count} · {run.coverage.total_pct.toLocaleString("ru-RU")} %</b>
             <span>{active(run) ? "Можно закрыть вкладку. Разбор продолжится на сервере." :
-              run.coverage.remaining_count ? "Без результата · " + run.coverage.remaining_count :
-              "Все пригодные отзывы обработаны демо-правилами."}</span></div>
-          <progress aria-label="Ход обработки" max={run.eligible_count}
-            value={run.eligible_count - run.counts.pending - run.counts.processing}/>
+              "Покрытие показывает полноту разбора. Точность оценивается отдельно."}</span></div>
+          <progress aria-label="Покрытие" max={run.eligible_count} value={run.coverage.total_count}/>
         </div>
         <div><small>Групп проблем</small><b>{run.groups.length}</b></div>
         <div><small>Требуют проверки</small><b>{run.needs_review_count}</b></div>
         <div><small>Исключено</small><b>{run.excluded_counts.invalid + run.excluded_counts.excluded_duplicate}</b></div>
+        <div className="breakdown">
+          <span>Автоматически <b>{run.coverage.machine_count} из {run.eligible_count} · {run.coverage.machine_pct.toLocaleString("ru-RU")} %</b></span>
+          <span>Вручную <b>{run.coverage.manual_count}</b></span>
+          <span>Без решения <b>{run.coverage.remaining_count}</b></span>
+          <span>Исправленные отзывы учитываются в общем итоге один раз.</span>
+        </div>
       </section>
+      {data?.edits && <EditLog edits={data.edits} issues={run.issues} />}
       {run.stop_reason && <p className="hint" role="alert">{run.stop_reason === "configuration_unavailable" ?
         "Исходная версия правил недоступна." : "Часть данных не удалось обработать."} Сохранённые результаты доступны ниже.</p>}
+      {editing && current && <ReviewEditor initial={editing.row} current={current}
+        version={editing.version} run={run} cancel={() => setEditing(undefined)} saved={saved} reload={reload} syncError={error} />}
       <div className="result-layout">
         <section className="panel groups">
           <h2 id="groups-title">Группы проблем</h2>
           <p>Доли рассчитаны от {run.eligible_count} пригодных отзывов. Один отзыв может входить в несколько групп, поэтому сумма долей может превышать 100 %.</p>
           {run.groups.length === 0 && <p className="zero">{active(run) ? "Ожидаем результаты…" :
-            run.status === "failed" ? "Нет успешных результатов." : "Демо-правила не нашли совпадений со справочником."}</p>}
+            run.coverage.total_count === 0 ? "Нет успешных результатов." : "В текущей разметке нет назначенных проблем."}</p>}
           {run.groups.map(group => <button key={group.issue_id} aria-pressed={filter === group.issue_id}
             onClick={() => showGroup(group.issue_id)}>
             <small>{group.category}</small>
@@ -189,13 +258,17 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
           <h2>{selected?.title ?? "Исходные отзывы"} {visible && <span>{visible.length}</span>}</h2>
           {selected && <p>{selected.definition}</p>}
           <div className="filters">
-            {[["","Все строки"],["check","На проверку"],["excluded","Исключённые"]].map(([value,label]) =>
+            {[["","Все строки"],["check","На проверку"],["missing","Без решения"],["excluded","Исключённые"]].map(([value,label]) =>
               <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
           </div>
           <a className="jump" href="#groups-title">↑ К группам</a>
+          {notice && <p className="change-notice" role="status">{notice}</p>}
           {!visible ? <p role="status">Обновляем строки…</p> :
             visible.length === 0 ? <p className="zero">Нет отзывов по этому фильтру.</p> :
-              visible.map(row => <Source key={row.id} row={row} issues={run.issues}/>)}
+              visible.map(row => <Source key={row.id} row={row} issues={run.issues}
+                selected={selected?.issue_id ?? ""} edit={active(run) ? undefined : () => {
+                  setNotice(""); setEditing({ row, version: run.revision });
+                }}/>)}
         </section>
       </div>
     </>}
