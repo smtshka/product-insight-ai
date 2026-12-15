@@ -1,0 +1,268 @@
+import { useEffect, useRef, useState } from "react";
+
+const paths = {
+  upload: "M12 16V3m-5 5 5-5 5 5M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5",
+  book: "M12 6Q8 3 2 5v15q5-2 10 0 5-2 10 0V5q-6-2-10 1v14",
+  arrow: "M3 12h17m-6-6 6 6-6 6",
+  table: "M3 5q0-2 2-2h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2z M3 9h18M3 15h18M10 9v12",
+  file: "M5 2h9l5 5v15H5z M14 2v6h5 M9 12h6M9 16h6",
+  clock: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2",
+  shield: "m12 2 8 3v6q0 7-8 11-8-4-8-11V5z M8.5 12l2.5 2.5 5-5",
+  check: "m4 12 5 5L20 6",
+  close: "M6 6l12 12M6 18 18 6",
+};
+
+export function Glyph({ name }: { name: keyof typeof paths }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"
+    strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
+}
+
+function Sheets() {
+  return <svg className="sheets" viewBox="0 0 148 92" fill="none" aria-hidden="true">
+    <g transform="rotate(-13 55 42)">
+      <rect x="26" y="12" width="57" height="66" rx="8" fill="#ddd8ff" stroke="#ada1f3"/>
+      <path d="M37 27h35m-35 9h35m-35 9h20" stroke="#998be3" strokeWidth="3" strokeLinecap="round"/>
+    </g>
+    <g transform="rotate(8 85 45)">
+      <path d="M64 6h35l16 16v51a8 8 0 0 1-8 8H64a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8" fill="white" stroke="#8675db" strokeWidth="1.6"/>
+      <path d="M99 6v11q0 5 5 5h11" fill="#e1dcff" stroke="#8675db" strokeWidth="1.6"/>
+      <rect x="67" y="31" width="36" height="33" rx="3" fill="#e8e5ff"/>
+      <path d="M67 39h36v-5q0-3-3-3H70q-3 0-3 3z" fill="#8976ed"/>
+      <path d="M79 39v25m12-25v25M67 47h36m-36 8h36" stroke="#fff" strokeWidth="2"/>
+    </g>
+    <circle cx="111" cy="68" r="18" fill="#5745cd" stroke="#f8f7ff" strokeWidth="3"/>
+    <path d="M111 75V61m-6 6 6-6 6 6" stroke="white" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
+    <path d="m18 13 1.5 5L25 20l-5.5 2-1.5 5-2-5-5-2 5-2zM131 32l1 4 4 1-4 1-1 4-1-4-4-1 4-1z" fill="#a89afc"/>
+  </svg>;
+}
+
+type Row = { source_row: number; original_text: string | null; duplicate_of: number | null;
+  exclusion_reason: "empty" | "non_text" | "excluded_duplicate" | null };
+type Preview = { columns: string[]; delimiter: string | null; sheet: string | null;
+  warnings: string[]; row_count: number; eligible_count: number; excluded_count: number;
+  duplicate_count: number; fingerprint: string | null; rows: Row[]; can_confirm: boolean;
+  examples: string[][] };
+type Step = "headers" | "preview" | "confirm";
+const labels = { empty: "Пустая строка", non_text: "Не текст", excluded_duplicate: "Копия" };
+const actions = { headers: "Читаем файл…", preview: "Проверяем строки…", confirm: "Сверяем файл…" };
+
+export function ImportScreen() {
+  const input = useRef<HTMLInputElement>(null);
+  const target = useRef<HTMLDivElement>(null);
+  const [expires, setExpires] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState<Step>();
+  const [file, setFile] = useState<File>();
+  const [meta, setMeta] = useState<Preview>();
+  const [result, setResult] = useState<Preview>();
+  const [column, setColumn] = useState("");
+  const [separator, setSeparator] = useState("");
+  const [policy, setPolicy] = useState("first_only");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [consent, setConsent] = useState(false);
+  const [drag, setDrag] = useState(false);
+
+  function invalidate() {
+    setResult(undefined);
+    setConfirmed(false);
+    setConsent(false);
+    if (expires) setError("");
+  }
+
+  async function session() {
+    invalidate();
+    setError("");
+    setExpires("");
+    try {
+      const response = await fetch("/api/v1/session", { cache: "no-store" });
+      if (!response.ok) throw Error();
+      const when = new Date((await response.json()).expires_at);
+      setExpires(when.toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
+    } catch { setError("Сессия недоступна. Проверьте подключение и повторите попытку."); }
+  }
+
+  useEffect(() => { void session(); }, []);
+
+  async function submit(step: Step, source = file, delim = separator) {
+    if (!source || busy || !expires) return;
+    if (step !== "confirm") invalidate();
+    setBusy(step);
+    setError("");
+    try {
+      const body = new FormData();
+      body.append("file", source);
+      if (delim) body.append("delimiter", delim);
+      if (step !== "headers") {
+        body.append("column", column);
+        body.append("duplicate_policy", policy);
+        body.append("journey", "phone_transfer");
+        if (from) body.append("period_from", from);
+        if (to) body.append("period_to", to);
+      }
+      if (step === "confirm" && result?.fingerprint && consent) {
+        body.append("fingerprint", result.fingerprint);
+        body.append("data_confirmed", "true");
+        body.append("request_id", crypto.randomUUID());
+        body.append("expected_mode", "demo");
+      }
+      const response = await fetch(step === "confirm" ? "/api/v1/runs" : "/api/v1/preview", {
+        method: "POST", headers: { "X-Product-Insight": "1" }, body,
+      });
+      const data = await response.json();
+      if (!response.ok) {
+        if (response.status === 401) setExpires("");
+        if ([401, 404, 409].includes(response.status)) invalidate();
+        const issue = data.error;
+        setError((issue.source_row ? "Строка " + issue.source_row + ". " : "") + issue.message);
+        return;
+      }
+      if (step === "headers") {
+        setMeta(data);
+        const headers = data.columns as string[];
+        setColumn(headers.find(name => /^(text|отзыв|отзывы|комментарий)$/i.test(name)) ??
+          (headers.length === 1 ? headers[0] : ""));
+      } else if (step === "confirm") {
+        setConfirmed(data.status === "validated" && data.processing_started === false);
+      } else {
+        setResult(data);
+        requestAnimationFrame(() => target.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+      }
+    } catch {
+      setError("Не удалось получить ответ сервера. Проверьте подключение и повторите попытку.");
+    } finally { setBusy(undefined); }
+  }
+
+  function choose(source?: File, demo = false) {
+    if (busy) return;
+    invalidate();
+    setFile(source);
+    setColumn("");
+    setMeta(undefined);
+    setSeparator("");
+    setFrom(demo ? "2026-01-01" : "");
+    setTo(demo ? "2026-01-31" : "");
+    if (input.current) input.current.value = "";
+    if (!source) return;
+    if (source.size > 5242880) { setError("Файл превышает 5 МиБ. Выберите файл меньшего размера."); return; }
+    void submit("headers", source, "");
+  }
+
+  async function sample() {
+    setBusy("headers");
+    try {
+      const res = await fetch("/transfers-demo.csv");
+      if (!res.ok) throw Error();
+      choose(new File([await res.blob()], "transfers-demo.csv", { type: "text/csv" }), true);
+    } catch { setBusy(undefined); setError("Не удалось открыть пример. Повторите попытку."); }
+  }
+
+  const isCsv = file?.name.toLowerCase().endsWith(".csv");
+  const problem = error && <div role="alert" className="import-error">{error}
+    {!expires && <button onClick={session}>Получить сессию</button>}
+  </div>;
+  return <div className="importer">
+    <div className="heading">
+      <div><h1>Импорт отзывов</h1><p>Переводы по номеру телефона</p></div>
+      <span className="session"><Glyph name="clock" />{expires ? "Сессия до " + expires : "Нет активной сессии"}</span>
+    </div>
+    {!result && problem}
+    <div className="setup">
+      <section className="panel">
+        <h2><span>1</span>Файл с отзывами</h2>
+        <input hidden ref={input} type="file" accept=".csv,.xlsx" aria-label="Загрузить файл"
+          disabled={!!busy || !expires} onChange={event => choose(event.target.files?.[0])} />
+        {file ? <div className="selected-file">
+          <div className="file-row"><Glyph name="file" />
+            <strong>{file.name}</strong><button aria-label="Убрать файл" disabled={!!busy} onClick={() => choose()}><Glyph name="close"/></button>
+          </div>
+          {meta && <p>{meta.row_count} записей · {meta.columns.length} столбцов{meta.sheet && " · Лист «" + meta.sheet + "»"}</p>}
+          {meta?.warnings.map(w => <p key={w}>{w}</p>)}
+          {isCsv && <label>Разделитель CSV
+            <select value={separator} disabled={!!busy || !expires} onChange={e => {
+              const value = e.target.value;
+              setMeta(undefined); setColumn(""); setSeparator(value); void submit("headers", file, value);
+            }}>
+              <option value="">Автоматически</option><option value=",">Запятая</option><option value=";">Точка с запятой</option>
+            </select>
+          </label>}
+          {!meta && !busy && expires && <button className="link" onClick={() => submit("headers")}>Повторить чтение</button>}
+          {meta && column && <div className="snippet"><small>Пример из столбца</small>
+            <p>{meta.examples.map(row => row[meta.columns.indexOf(column)]).find(Boolean) || "Нет примеров"}</p>
+          </div>}
+        </div> : <>
+          <button type="button" className={"drop" + (drag ? " over" : "")} disabled={!!busy || !expires}
+            onClick={() => input.current?.click()} onDragOver={e => { e.preventDefault(); setDrag(true); }}
+            onDragLeave={() => setDrag(false)} onDrop={e => {
+              e.preventDefault(); setDrag(false);
+              if (e.dataTransfer.files.length === 1) choose(e.dataTransfer.files[0]);
+              else setError("Перетащите один файл.");
+            }}>
+            <Sheets/><strong>Перетащите файл сюда</strong><small>CSV или XLSX · до 5 МиБ · до 500 записей</small>
+            <span className="primary"><Glyph name="upload"/>Выбрать файл</span>
+          </button>
+          <button className="sample" disabled={!!busy || !expires} onClick={sample}>
+            <Glyph name="table"/>Проверить на синтетическом примере<Glyph name="arrow"/>
+          </button>
+        </>}
+        <p className="notice"><Glyph name="shield"/>Используйте только синтетические отзывы без персональных данных.</p>
+      </section>
+      <section className="panel">
+        <h2><span>2</span>Настройки импорта</h2>
+        <fieldset disabled={!meta || !!busy || !expires}>
+          <label>Столбец с отзывами
+            <select value={column} onChange={e => { invalidate(); setColumn(e.target.value); }}>
+              <option value="">{meta ? "Выберите столбец" : "Сначала выберите файл"}</option>
+              {meta?.columns.map(name => <option key={name}>{name}</option>)}
+            </select>
+          </label>
+          <div className="dates">
+            <label>Начало периода<input type="date" value={from} onChange={e => {invalidate(); setFrom(e.target.value);}} /></label>
+            <label>Конец периода<input type="date" value={to} onChange={e => {invalidate(); setTo(e.target.value);}} /></label>
+          </div>
+        </fieldset>
+        <div className="policy">
+          <strong>Совпадающие отзывы</strong>
+          {["first_only", "keep_all"].map((item, index) => <label key={item}>
+            <input type="radio" name="policy" value={item} disabled={!!busy || !expires} checked={policy === item}
+              onChange={() => {invalidate(); setPolicy(item);}}/>
+            {index ? "Учитывать все строки" : "Учитывать только первый отзыв"}
+          </label>)}
+        </div>
+        <button className="primary preview-button" disabled={!meta || !column || !!busy || !expires}
+          onClick={() => submit("preview")}>Предпросмотр <Glyph name="arrow"/></button>
+      </section>
+    </div>
+    {busy && <p className="progress" role="status">{actions[busy]}</p>}
+    <div className="panel preview" ref={target}>
+      <h2><span>3</span>Предпросмотр</h2>
+      {!result ? <div className="empty"><Glyph name="table"/>Здесь появятся исходные строки и результаты проверки файла.</div> :
+        <>
+          <div className="counts">
+            {[["Всего строк",result.row_count],["Пригодно",result.eligible_count],["Дубликатов",result.duplicate_count],["Исключено",result.excluded_count]].map(([name,value]) =>
+              <div key={name}><small>{name}</small><b>{value}</b></div>)}
+          </div>
+          <div className="rows">
+            <table><thead><tr><th>№</th><th>Исходный отзыв</th><th>Решение</th></tr></thead>
+              <tbody>{result.rows.map(row => <tr key={row.source_row}>
+                <td>{row.source_row}</td><td>{row.original_text?.trim() ? row.original_text : <em>Пустое поле</em>}</td>
+                <td><span className={row.exclusion_reason ? "excluded" : "kept"}>
+                  {row.exclusion_reason ? "Исключено · " + labels[row.exclusion_reason] : "Учтено"}
+                  {row.duplicate_of && (row.exclusion_reason ? " строки " : " · Копия строки ") + row.duplicate_of}
+                </span></td>
+              </tr>)}</tbody>
+            </table>
+          </div>
+          {problem}
+          {confirmed ? <p className="success" role="status"><Glyph name="check"/>Параметры подтверждены. Обработка не запущена. Классификация пока недоступна.</p>
+            : !result.can_confirm ? <p className="hint">{result.eligible_count ? "Укажите обе даты и обновите предпросмотр." : "Нет пригодных отзывов. Выберите другой столбец или файл."}</p> :
+              <div className="confirm">
+                <label><input type="checkbox" checked={consent} disabled={!!busy} onChange={e => setConsent(e.target.checked)} />
+                  Подтверждаю, что все отзывы синтетические</label>
+                <button className="primary" disabled={!consent || !!busy} onClick={() => submit("confirm")}>Подтвердить параметры</button>
+              </div>}
+        </>}
+    </div>
+  </div>;
+}

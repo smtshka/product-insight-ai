@@ -19,6 +19,8 @@ services:
       <<: *database
       POSTGRES_HOST: db
       APP_MODE: demo
+      APP_ORIGIN: ${APP_ORIGIN:-}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-24}
     depends_on:
       db:
         condition: service_healthy

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
+import { ImportScreen, Glyph } from "./ImportScreen";
+import "./import.css";
 
 type Issue = {
   key: string;
@@ -84,6 +86,7 @@ function Directory({ catalog }: { catalog: Catalog }) {
 }
 
 function App() {
+  const [page, setPage] = useState<"import" | "catalog">("import");
   const [catalog, setCatalog] = useState<Catalog>();
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
@@ -106,9 +109,15 @@ function App() {
   return <>
     <header><div className="wrap">
       <div className="brand"><span className="logo"><i /><i /><i /></span>Product Insight <b>AI</b></div>
+      <div className="tabs" role="group" aria-label="Разделы">
+        <button aria-pressed={page === "import"} onClick={() => setPage("import")}><Glyph name="upload" />Импорт отзывов</button>
+        <button aria-pressed={page === "catalog"} onClick={() => setPage("catalog")}><Glyph name="book" />Справочник</button>
+      </div>
       <div className="mode"><span />Демо-режим, не реальная работа модели</div>
     </div></header>
     <main className="wrap">
+      <div hidden={page !== "import"}><ImportScreen /></div>
+      <div hidden={page !== "catalog"}>
       <div className="heading">
         <div><h1>Справочник проблем</h1><p>Переводы по номеру телефона</p></div>
         {catalog && <code>{catalog.version}</code>}
@@ -117,6 +126,7 @@ function App() {
         <button onClick={() => retry(attempt + 1)}>Повторить</button></div>
         : catalog ? <Directory catalog={catalog} /> : <p role="status">Загружаем справочник…</p>}
       <footer>Примеры составлены для демонстрации. Они не содержат отзывов реальных клиентов.</footer>
+      </div>
     </main>
   </>;
 }

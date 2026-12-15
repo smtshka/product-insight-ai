@@ -16,3 +16,12 @@
 **/node_modules/
 **/dist/
 **/*.log
+**/.local/
+**/.venv/
+**/.git/
+**/tmp/
+**/*.pem
+**/*.key
+**/*.tmp
+**/test-results/
+**/playwright-report/
