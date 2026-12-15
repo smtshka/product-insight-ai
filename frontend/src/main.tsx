@@ -3,6 +3,8 @@ import { createRoot } from "react-dom/client";
 import "./style.css";
 import { ImportScreen, Glyph } from "./ImportScreen";
 import "./import.css";
+import { History, RunScreen } from "./RunScreen";
+import "./runs.css";
 
 type Issue = {
   key: string;
@@ -86,7 +88,13 @@ function Directory({ catalog }: { catalog: Catalog }) {
 }
 
 function App() {
-  const [page, setPage] = useState<"import" | "catalog">("import");
+  const [page, setPage] = useState<"import" | "catalog" | "history" | "run">("import");
+  const [runId, setRunId] = useState("");
+  function openRun(id: string) {
+    setRunId(id);
+    setPage("run");
+    window.scrollTo(0, 0);
+  }
   const [catalog, setCatalog] = useState<Catalog>();
   const [failed, setFailed] = useState(false);
   const [attempt, retry] = useState(0);
@@ -111,12 +119,15 @@ function App() {
       <div className="brand"><span className="logo"><i /><i /><i /></span>Product Insight <b>AI</b></div>
       <div className="tabs" role="group" aria-label="Разделы">
         <button aria-pressed={page === "import"} onClick={() => setPage("import")}><Glyph name="upload" />Импорт отзывов</button>
+        <button aria-pressed={page === "history" || page === "run"} onClick={() => setPage("history")}><Glyph name="clock" />История</button>
         <button aria-pressed={page === "catalog"} onClick={() => setPage("catalog")}><Glyph name="book" />Справочник</button>
       </div>
       <div className="mode"><span />Демо-режим, не реальная работа модели</div>
     </div></header>
     <main className="wrap">
-      <div hidden={page !== "import"}><ImportScreen /></div>
+      <div hidden={page !== "import"}><ImportScreen onStart={openRun} /></div>
+      {page === "history" && <History open={openRun} />}
+      {page === "run" && <RunScreen key={runId} id={runId} back={() => setPage("history")} />}
       <div hidden={page !== "catalog"}>
       <div className="heading">
         <div><h1>Справочник проблем</h1><p>Переводы по номеру телефона</p></div>

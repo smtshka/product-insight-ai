@@ -6,7 +6,7 @@ from uuid import uuid4
 
 import httpx
 import pytest
-from sqlalchemy import text
+from sqlalchemy import event, text
 
 from backend.app.catalog import read_taxonomy
 from backend.app.database import make_engine
@@ -31,8 +31,18 @@ def scenario(monkeypatch):
     monkeypatch.setenv("APP_ORIGIN", ORIGIN)
     monkeypatch.setenv("SESSION_TTL_HOURS", "2")
     db = make_engine()
+    schema = "test_" + uuid4().hex
+    with db.begin() as conn:
+        conn.execute(text(f"CREATE SCHEMA {schema}"))
+    db.dispose()
+
+    @event.listens_for(db, "connect")
+    def isolate(connection, _):
+        connection.execute(f"SET search_path TO {schema}")
+        connection.commit()
+
     prepare(db, read_taxonomy())
-    app = create_app(db)
+    app = create_app(db, workers=False)
 
     def invoke(test):
         async def run():
@@ -46,6 +56,8 @@ def scenario(monkeypatch):
     try:
         yield invoke
     finally:
+        with db.begin() as conn:
+            conn.execute(text(f"DROP SCHEMA {schema} CASCADE"))
         db.dispose()
 
 
@@ -97,8 +109,8 @@ def test_preview_isolation_and_confirmation(scenario):
             res = await send(b, path=RUNS, fields={**args, "fingerprint": fingerprint})
             assert res.status_code == 404 and res.json()["error"]["code"] == "preview_not_found"
         accepted = await send(a, path=RUNS, fields=args)
-        assert accepted.status_code == 200 and accepted.json()["status"] == "validated"
-        assert not accepted.json()["processing_started"] and "run_id" not in accepted.json()
+        assert accepted.status_code == 202 and accepted.json()["status"] == "queued"
+        assert accepted.json()["revision"] == 0 and accepted.json()["run_id"]
         changed = await send(a, path=RUNS, fields=args, data=DATA+b"2")
         assert changed.status_code == 409 and changed.json()["error"]["code"] == "preview_changed"
         changed = await send(a, path=RUNS, fields={**args, "duplicate_policy": "keep_all"})
@@ -131,7 +143,7 @@ def test_multipart_and_xlsx(scenario):
         res = await send(a, data=xlsx, name="demo.xlsx")
         assert res.status_code == 200 and res.json()["sheet"] == "Переводы"
         accepted = await send(a, path=RUNS, data=xlsx, name="demo.xlsx", fields=proof(res.json()))
-        assert accepted.status_code == 200
+        assert accepted.status_code == 202
         assert (await send(a, data=b"x" * (MAX_FILE + 1))).status_code == 413
         prefix = b"text,id\na,"
         assert (await send(a, data=prefix + b"x" * (MAX_FILE-len(prefix)))).status_code == 200

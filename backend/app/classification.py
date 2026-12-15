@@ -1,8 +1,24 @@
+import os
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .catalog import Taxonomy
+
+
+class CallLimits(BaseModel):
+    """Local admission ceilings. These settings never authorize a provider request."""
+
+    model_config = ConfigDict(frozen=True)
+    per_run: int = Field(default=120, ge=0, le=120)
+    per_day: int = Field(default=480, ge=0, le=480)
+
+    @classmethod
+    def from_env(cls):
+        return cls.model_validate({
+            "per_run": os.getenv("LLM_CALLS_PER_RUN", "120"),
+            "per_day": os.getenv("LLM_CALLS_PER_DAY", "480"),
+        })
 
 
 class StrictModel(BaseModel):

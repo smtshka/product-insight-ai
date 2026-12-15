@@ -11,6 +11,7 @@ from starlette.formparsers import MultiPartException, MultiPartParser
 from . import sessions
 from .errors import ApiError
 from .imports import MAX_FILE, Options, check_limit, preview
+from .runs import create_run
 
 router = APIRouter(prefix="/api/v1")
 router.add_api_route("/session", sessions.session, methods=["GET"])
@@ -86,10 +87,7 @@ def process(engine, owner, upload, confirm):
         raise ApiError("no_eligible_rows", "Нет пригодных отзывов для подтверждения.")
     if not result["can_confirm"]:
         raise ApiError("period_required", "Укажите начало и конец периода в предпросмотре.")
-    with engine.connect() as conn:
-        sessions.check_session(conn, owner)
-    return dict(mode="demo", status="validated", request_id=proof.request_id,
-                eligible_count=result["eligible_count"], processing_started=False)
+    return create_run(engine, owner, proof, result)
 
 
 def form_schema(confirm):
@@ -106,8 +104,7 @@ async def preview_file(request: Request, response: Response, owner=Depends(sessi
     return await run_in_threadpool(process, request.app.state.engine, owner, await read_upload(request), False)
 
 
-@router.post("/runs", openapi_extra=form_schema(True),
-             description="Только подтверждение параметров. Задание обработки пока не создаётся.")
-async def validate_run(request: Request, response: Response, owner=Depends(sessions.authorize_upload)):
+@router.post("/runs", status_code=202, openapi_extra=form_schema(True))
+async def start_run(request: Request, response: Response, owner=Depends(sessions.authorize_upload)):
     response.headers["Cache-Control"] = "no-store"
     return await run_in_threadpool(process, request.app.state.engine, owner, await read_upload(request), True)

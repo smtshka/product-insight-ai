@@ -21,6 +21,8 @@ services:
       APP_MODE: demo
       APP_ORIGIN: ${APP_ORIGIN:-}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-24}
+      LLM_CALLS_PER_RUN: ${LLM_CALLS_PER_RUN:-120}
+      LLM_CALLS_PER_DAY: ${LLM_CALLS_PER_DAY:-480}
     depends_on:
       db:
         condition: service_healthy

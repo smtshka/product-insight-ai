@@ -46,7 +46,8 @@ type Step = "headers" | "preview" | "confirm";
 const labels = { empty: "Пустая строка", non_text: "Не текст", excluded_duplicate: "Копия" };
 const actions = { headers: "Читаем файл…", preview: "Проверяем строки…", confirm: "Сверяем файл…" };
 
-export function ImportScreen() {
+export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
+  const requestId = useRef("");
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<HTMLDivElement>(null);
   const [expires, setExpires] = useState("");
@@ -60,13 +61,14 @@ export function ImportScreen() {
   const [policy, setPolicy] = useState("first_only");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
+  const [runId, setRunId] = useState("");
   const [consent, setConsent] = useState(false);
   const [drag, setDrag] = useState(false);
 
   function invalidate() {
     setResult(undefined);
-    setConfirmed(false);
+    setRunId("");
+    requestId.current = "";
     setConsent(false);
     if (expires) setError("");
   }
@@ -104,7 +106,8 @@ export function ImportScreen() {
       if (step === "confirm" && result?.fingerprint && consent) {
         body.append("fingerprint", result.fingerprint);
         body.append("data_confirmed", "true");
-        body.append("request_id", crypto.randomUUID());
+        requestId.current ||= crypto.randomUUID();
+        body.append("request_id", requestId.current);
         body.append("expected_mode", "demo");
       }
       const response = await fetch(step === "confirm" ? "/api/v1/runs" : "/api/v1/preview", {
@@ -124,7 +127,9 @@ export function ImportScreen() {
         setColumn(headers.find(name => /^(text|отзыв|отзывы|комментарий)$/i.test(name)) ??
           (headers.length === 1 ? headers[0] : ""));
       } else if (step === "confirm") {
-        setConfirmed(data.status === "validated" && data.processing_started === false);
+        if (response.status !== 202 || !data.run_id) throw Error();
+        setRunId(data.run_id);
+        onStart(data.run_id);
       } else {
         setResult(data);
         requestAnimationFrame(() => target.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
@@ -255,12 +260,14 @@ export function ImportScreen() {
             </table>
           </div>
           {problem}
-          {confirmed ? <p className="success" role="status"><Glyph name="check"/>Параметры подтверждены. Обработка не запущена. Классификация пока недоступна.</p>
+          {runId ? <div className="success"><Glyph name="check"/>Запуск создан.
+            <button className="link" onClick={() => onStart(runId)}>Открыть разбор</button>
+            <button className="link" onClick={() => choose()}>Новый импорт</button></div>
             : !result.can_confirm ? <p className="hint">{result.eligible_count ? "Укажите обе даты и обновите предпросмотр." : "Нет пригодных отзывов. Выберите другой столбец или файл."}</p> :
               <div className="confirm">
                 <label><input type="checkbox" checked={consent} disabled={!!busy} onChange={e => setConsent(e.target.checked)} />
                   Подтверждаю, что все отзывы синтетические</label>
-                <button className="primary" disabled={!consent || !!busy} onClick={() => submit("confirm")}>Подтвердить параметры</button>
+                <button className="primary" disabled={!consent || !!busy} onClick={() => submit("confirm")}>Запустить разбор <Glyph name="arrow"/></button>
               </div>}
         </>}
     </div>

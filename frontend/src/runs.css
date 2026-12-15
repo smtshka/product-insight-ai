@@ -1,0 +1,77 @@
+.success { flex-wrap:wrap }
+.jump { display:none }
+.reports { padding-bottom:40px }
+.reports .heading { gap:16px }
+.back { padding:24px 0 0 }
+.back ~ .heading { margin-top:14px }
+.badge, .neutral, .assignment { display:inline-block; border-radius:8px; padding:5px 10px; font-size:13px }
+.badge { white-space:nowrap; background:#eeecff; color:#4939b6; font-weight:600 }
+.completed { color:#08604a; background:#ddf6ee }
+.failed, .partial { color:#98313b; background:#ffe9ed }
+.reports small { font-size:13px }
+.overview { display:grid; grid-template-columns: minmax(0,2.7fr) repeat(3,1fr); align-items:center; gap:18px }
+.overview > div:not(.completion) { border-left:1px solid var(--line); padding-left:22px; font-size:24px }
+.completion span { display:block; font-size:13px; color:var(--muted); margin:3px 0 10px }
+progress { appearance:none; width:100%; display:block; height:7px; border:none; accent-color:var(--accent) }
+progress::-webkit-progress-bar { background:#eeeefa; border-radius:5px }
+progress::-webkit-progress-value { background:var(--accent); border-radius:5px }
+.result-layout { margin-top:20px; display:grid; grid-template-columns: minmax(0, 36%) minmax(0,1fr); align-items:start; gap:20px }
+.reports h2 { font-size:22px; margin:0 0 12px }
+.reports section > p { font-size:14px; color:var(--muted) }
+.groups button { width:100%; display:block; border:1px solid var(--line); margin-top:12px; border-radius:13px; text-align:left; padding:13px 15px; font-size:15px }
+.groups button:hover, .history button:hover { background:#f7f7ff }
+.groups button[aria-pressed=true] { border-color:#998af0; background:#f6f5ff }
+.groups button > span { display:flex; align-items:center; gap:14px; justify-content:space-between }
+.groups strong { font-size:17px }
+.bar-line { color:var(--accent); font-size:13px; font-weight:600; margin-top:7px }
+.bar-line span { flex:1; background:#edebfa; border-radius:4px }
+.bar-line i { display:block; background:#8373e5; height:6px; border-radius:4px }
+.sources h2 span { padding:2px 9px; font-size:15px; color:var(--accent); background:#f0eeff; border-radius:16px }
+.filters, .assignments { display:flex; gap:7px; flex-wrap:wrap; align-items:center }
+.filters { margin:16px 0; gap:5px }
+.filters button, .neutral { padding:6px 11px; color:#535973; background:#f3f4f9; border-radius:10px; font-size:14px }
+.filters button[aria-pressed=true] { color:white; background:var(--accent) }
+.source-row { border-top:1px solid var(--line); display:grid; grid-template-columns:46px minmax(0,1fr); padding:18px 0; overflow-wrap:anywhere }
+.row-number { color:var(--muted); font-size:13px; padding-top:2px }
+.source-row p, .assignment span { white-space:pre-wrap }
+.assignments { margin-top:10px }
+.assignment { background:#f4f3fc; color:#4538a4 }
+.assignment span { display:block; color:#5f6174; margin-top:2px }
+.zero { text-align:center; margin:20px 0; padding:18px 8px; background:#f8f9fc; border-radius:10px }
+.history { padding:10px }
+.history button { padding:18px; border-radius:12px; display:grid; gap:15px; align-items:center; text-align:left; font-size:15px; width:100%; grid-template-columns:2fr 1.5fr 1fr 150px 20px; justify-items:start }
+.history button + button { border-top:1px solid var(--line) }
+.history svg { color:var(--accent) }
+@media (max-width:1180px) {
+  header .wrap { flex-wrap:wrap; padding:12px 0 }
+  .tabs { margin:0; order:3; width:100% }
+}
+@media (max-width:900px) {
+  .jump { display:inline-block; margin-bottom:12px; color:var(--accent); font-size:14px }
+  .sources, #groups-title { scroll-margin-top:16px }
+  .result-layout { grid-template-columns:1fr }
+  .overview { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .completion { grid-column:1/-1 }
+  .overview > div:not(.completion) { padding-left:10px }
+  .history button { grid-template-columns:1fr 1fr }
+  .history svg { display:none }
+}
+@media (max-width:560px) {
+  .tabs { justify-content:space-between }
+  .tabs button { padding:10px 6px }
+  .tabs svg { display:none }
+  .badge { margin-top:9px }
+  .reports small, .filters button { font-size:12px }
+  .filters button { padding:7px }
+  .overview { gap:10px; align-items:start }
+  .overview > div:not(.completion) { padding:0; border:0; font-size:21px }
+  .overview small { min-height:36px }
+  .history button { padding:12px; grid-template-columns:1fr auto; gap:8px }
+  .history button span:first-child, .history button span:nth-child(2) { grid-column:1/-1 }
+  .source-row { grid-template-columns:1fr; gap:5px }
+  .reports h2 { font-size:20px }
+}
+@media (max-width:370px) {
+  .tabs button { font-size:12px; padding:10px 3px }
+  .overview small { font-size:11px }
+}

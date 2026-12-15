@@ -9,9 +9,11 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from .catalog import ROOT, demo_examples, read_taxonomy
+from .classification import CallLimits
 from .database import is_ready, make_engine
 from .errors import ApiError, api_error
 from .import_api import router
+from . import runs, worker
 
 
 async def cleanup_sessions(engine):
@@ -24,30 +26,45 @@ async def cleanup_sessions(engine):
 
 
 def delete_expired(engine):
-    # Day 2 has no runs or reservations. Revisit before enabling background work.
     with engine.begin() as conn:
-        conn.execute(text("DELETE FROM sessions WHERE expires_at <= clock_timestamp()"))
+        conn.execute(text("""
+            DELETE FROM sessions s WHERE expires_at <= clock_timestamp()
+            AND NOT EXISTS (SELECT FROM runs WHERE session_id=s.id AND status IN ('queued','running'))
+        """))
 
 
-def create_app(engine: Engine | None = None) -> FastAPI:
+def create_app(engine: Engine | None = None, *, workers: bool = True) -> FastAPI:
     if os.getenv("APP_MODE", "demo") != "demo":
         raise RuntimeError("configuration_unavailable")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = engine if engine is not None else make_engine()
-        cleanup = asyncio.create_task(cleanup_sessions(app.state.engine))
+        tasks = [asyncio.create_task(cleanup_sessions(app.state.engine))]
+        if workers and isinstance(app.state.engine, Engine):
+            tasks.append(asyncio.create_task(worker.loop(app.state.engine, maintenance=True)))
+            tasks.extend(asyncio.create_task(worker.loop(app.state.engine)) for _ in range(2))
         try:
             yield
         finally:
-            cleanup.cancel()
-            await asyncio.gather(cleanup, return_exceptions=True)
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
             if engine is None:
                 app.state.engine.dispose()
 
     app = FastAPI(title="Product Insight AI", lifespan=lifespan)
+    app.state.call_limits = CallLimits.from_env()
     app.add_exception_handler(ApiError, api_error)
     app.include_router(router)
+    app.include_router(runs.router)
+
+    @app.middleware("http")
+    async def private_api(request, call_next):
+        response = await call_next(request)
+        if request.url.path.startswith("/api/v1/runs"):
+            response.headers["Cache-Control"] = "no-store"
+        return response
 
     @app.exception_handler(SQLAlchemyError)
     async def unavailable(request: Request, exc):
