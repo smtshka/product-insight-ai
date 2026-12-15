@@ -36,7 +36,7 @@ class Category(Entry):
 
 class Taxonomy(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    version: Literal["transfers.v1"]
+    version: str = Field(pattern=r"^transfers\.v[1-9][0-9]*$")
     locale: Literal["ru"]
     categories: list[Category] = Field(min_length=1)
 
@@ -60,7 +60,10 @@ class Taxonomy(BaseModel):
 
 
 def read_taxonomy() -> Taxonomy:
-    return Taxonomy.model_validate_json((ROOT / "taxonomy" / f"{VERSION}.json").read_bytes())
+    taxonomy = Taxonomy.model_validate_json((ROOT / "taxonomy" / f"{VERSION}.json").read_bytes())
+    if taxonomy.version != VERSION:
+        raise ValueError("taxonomy_version_mismatch")
+    return taxonomy
 
 
 def demo_examples() -> list[dict]:

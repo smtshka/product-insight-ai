@@ -84,6 +84,25 @@ def percent(n, total):
     return float(round(Decimal(100 * n) / total, 1))
 
 
+def check_revision(run, expected):
+    if expected != run.revision:
+        raise ApiError("revision_conflict", "Данные изменились. Сравните актуальную версию.",
+                       409, current_revision=run.revision)
+
+
+def lock_run(conn, owner, run_id):
+    run = conn.execute(text("""
+        SELECT * FROM runs WHERE id=:run AND session_id=:owner FOR UPDATE
+    """), {"run": run_id, "owner": owner}).one_or_none()
+    if not run:
+        raise ApiError("not_found", "Запуск не найден.", 404)
+    sessions.check_session(conn, owner)
+    if run.status not in ("completed", "partial", "failed"):
+        raise ApiError("run_active", "Дождитесь окончания обработки.", 409,
+                       current_revision=run.revision)
+    return run
+
+
 def session_owner(conn, request):
     token = request.cookies.get(sessions.COOKIE, "")
     owner = conn.scalar(text("""
@@ -162,8 +181,7 @@ def run_detail(conn, run):
     uncertain = conn.scalar(text("""
         SELECT count(*) FROM reviews WHERE run_id=:run AND current_reason IN ('ambiguous','outside_taxonomy')
     """), params)
-    taxonomy = Taxonomy.model_validate(conn.scalar(text(
-        "SELECT content_json FROM taxonomies WHERE version=:v"), {"v": run.taxonomy_version}))
+    taxonomy = saved_taxonomy(conn, run)
     issues = {(i.category, i.subcategory, i.entity): i.id for i in
               conn.execute(text("SELECT * FROM issues WHERE run_id=:run"), params)}
     directory = [dict(issue_id=issues[c.id, s.id, e.id], key=key, title=e.title,
@@ -172,7 +190,8 @@ def run_detail(conn, run):
     sizes = dict(conn.execute(text("""
         SELECT issue_id,count(*) FROM review_issues WHERE run_id=:run GROUP BY issue_id
     """), params).all())
-    groups = [dict(i, count=sizes[i["issue_id"]],
+    states = dict(conn.execute(text("SELECT issue_id,state FROM cards WHERE run_id=:run"), params).all())
+    groups = [dict(i, count=sizes[i["issue_id"]], card_state=states.get(i["issue_id"], "draft"),
                    share_pct=percent(sizes[i["issue_id"]], run.eligible_count))
               for i in directory if i["issue_id"] in sizes]
     groups.sort(key=lambda i: -i["count"])
@@ -180,6 +199,11 @@ def run_detail(conn, run):
                 rules_version=run.rules_version, issues=directory, groups=groups,
                 needs_review_count=uncertain, error_counts=errors,
                 budget=None, wait_reason=None, retry_at=None)
+
+
+def saved_taxonomy(conn, run):
+    return Taxonomy.model_validate(conn.scalar(text(
+        "SELECT content_json FROM taxonomies WHERE version=:v"), {"v": run.taxonomy_version}))
 
 
 def review_items(conn, run_id, review_id=None):

@@ -1,0 +1,25 @@
+.open-card { display:block; margin:14px 0; padding:10px 15px; border-radius:12px; background:#eeebff; color:#4c39bc; font-weight:600; text-align:left }
+.open-card:hover { background:#e2ddff }
+.research .edit-body { padding-top:14px }
+.research .observation { background:#f2effe; padding:14px 16px; border-radius:12px; margin:10px 0 }
+.research .observation b { color:#5140ae }
+.research .observation p { margin:4px 0 }
+.research .evidence-list { margin-top:10px; max-height:31dvh; overflow-y:auto; border:1px solid var(--line); border-radius:12px }
+.evidence-list > div { padding:10px 15px }
+.evidence-list > div + div { border-top:1px solid var(--line) }
+.evidence-list > div:has(:checked) { background:#f6f7fc }
+.research .evidence-list label { display:flex; gap:10px; align-items:flex-start; font-size:15px; cursor:pointer; font-weight:550; margin:0 }
+.evidence-list input { accent-color:var(--accent); margin:2px 0 0; width:17px; height:17px; flex:none }
+.evidence-list span, .evidence-list p { white-space:pre-wrap; min-width:0 }
+.evidence-list details { margin-left:27px; font-size:13px }
+.evidence-list summary { color:var(--accent); cursor:pointer; width:fit-content }
+.research .edit-footer { flex-wrap:wrap }
+.research .edit-footer span { margin-right:auto; font-size:14px; color:#086551 }
+.research .edit-footer [role=alert] { width:100%; color:#912841 }
+.research textarea { resize:vertical; min-height:60px }
+.research .conflict { margin-top:10px }
+@media (max-width:560px) {
+  .research .edit-footer span { width:100% }
+  .research .edit-footer { gap:8px }
+  .research .edit-footer button { font-size:14px }
+}

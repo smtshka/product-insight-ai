@@ -14,7 +14,7 @@ from .classification import CallLimits
 from .database import is_ready, make_engine
 from .errors import ApiError, api_error
 from .import_api import router
-from . import edits, runs, worker
+from . import cards, edits, runs, worker
 
 
 async def cleanup_sessions(engine):
@@ -60,6 +60,7 @@ def create_app(engine: Engine | None = None, *, workers: bool = True) -> FastAPI
     app.include_router(router)
     app.include_router(runs.router)
     app.include_router(edits.router)
+    app.include_router(cards.router)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request: Request, exc):

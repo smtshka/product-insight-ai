@@ -9,7 +9,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy import text
 
-from . import runs, sessions
+from . import cards, runs, sessions
 from .errors import ApiError
 
 router = APIRouter(prefix="/api/v1/runs")
@@ -47,9 +47,10 @@ def validate(change, original, allowed):
     return spans
 
 
-def audit_state(row):
+def audit_state(row, affected_cards):
     # Store only the editable state and attribution. Originals stay in reviews.
-    return Jsonb(jsonable_encoder({k: row[k] for k in ("source_row", "reason", "problems", "manual_at")}))
+    state = {k: row[k] for k in ("source_row", "reason", "problems", "manual_at")}
+    return Jsonb(jsonable_encoder(dict(state, affected_cards=affected_cards)))
 
 
 def update_links(conn, run_id, review_id, affected, spans):
@@ -75,21 +76,11 @@ def replace_review(run_id: UUID, review_id: UUID, change: Replacement, request: 
     with request.app.state.engine.begin() as conn:
         owner = runs.session_owner(conn, request)
         params = dict(run=run_id, review=review_id, owner=owner)
-        run = conn.execute(text("""
-            SELECT * FROM runs WHERE id=:run AND session_id=:owner FOR UPDATE
-        """), params).one_or_none()
-        if not run:
-            raise ApiError("not_found", "Запуск не найден.", 404)
-        sessions.check_session(conn, owner)
+        run = runs.lock_run(conn, owner, run_id)
         before = runs.review_items(conn, run_id, review_id).get(review_id)
         if not before:
             raise ApiError("not_found", "Отзыв не найден.", 404)
-        if change.expected_revision != run.revision:
-            raise ApiError("revision_conflict", "Данные изменились. Сравните версии перед сохранением.",
-                           409, current_revision=run.revision)
-        if run.status not in ("completed", "partial", "failed"):
-            raise ApiError("run_active", "Дождитесь окончания обработки.", 409,
-                           current_revision=run.revision)
+        runs.check_revision(run, change.expected_revision)
         if before["status"] not in ("succeeded", "failed", "budget_exceeded"):
             raise ApiError("excluded_review", "Исключённые строки нельзя редактировать.")
 
@@ -98,7 +89,9 @@ def replace_review(run_id: UUID, review_id: UUID, change: Replacement, request: 
         previous = {p["issue_id"]: (p["start"], p["end"]) for p in before["problems"]}
         affected = sorted(i for i in previous.keys() | spans.keys() if previous.get(i) != spans.get(i))
         after = before
+        after_cards = []
         if affected or before["reason"] != change.reason:
+            before_cards, after_cards = cards.invalidate(conn, run_id, review_id, affected)
             update_links(conn, run_id, review_id, affected, spans)
             conn.execute(text("""
                 UPDATE reviews SET manual_at=clock_timestamp(),current_reason=:reason
@@ -112,11 +105,11 @@ def replace_review(run_id: UUID, review_id: UUID, change: Replacement, request: 
                 INSERT INTO edits(id,run_id,revision,target_type,target_id,before_json,after_json,actor_session_id)
                 VALUES (:id,:run,:revision,'review',:review,:before,:after,:owner)
             """), dict(params, id=uuid4(), revision=run.revision,
-                       before=audit_state(before), after=audit_state(after)))
+                       before=audit_state(before, before_cards), after=audit_state(after, after_cards)))
             summary = runs.run_detail(conn, run)
         sessions.check_session(conn, owner)
         result = dict(mode=run.mode, revision=run.revision, review=after, summary=summary,
-                      affected_issue_ids=affected, affected_cards=[])
+                      affected_issue_ids=affected, affected_cards=after_cards)
     return result
 
 

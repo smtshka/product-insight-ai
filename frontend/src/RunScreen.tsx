@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { EditLog, ReviewEditor, reasons, sources as origins } from "./ReviewEditor";
 import type { Decision, Edit, Result } from "./ReviewEditor";
 import "./edits.css";
+import { ResearchCard } from "./ResearchCard";
 import { Glyph } from "./ImportScreen";
 
 const states = {
@@ -21,7 +22,7 @@ type Entry = {
 };
 export type Issue = { issue_id: string; title: string; category: string; definition: string };
 export type Run = Entry & {
-  groups: (Issue & { count: number; share_pct: number })[];
+  groups: (Issue & { count: number; share_pct: number; card_state: 'verified' | 'draft' })[];
   issues: Issue[]; needs_review_count: number;
   excluded_counts: { invalid: number; excluded_duplicate: number };
 };
@@ -166,6 +167,7 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
     }
   }
   const [editing, setEditing] = useState<{ row: Review; version: number }>();
+  const [cardId, setCardId] = useState("");
   const [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0);
   const floor = useRef(0);
@@ -199,7 +201,7 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
     const changed = value.revision !== data.run.revision;
     setNotice("Строка № " + value.review.source_row + (changed ?
       (names.length ? ". Обновлены группы «" + names.join("», «") + "»." : ". Решение сохранено.") :
-      ". Изменений нет."));
+      ". Изменений нет.") + (value.affected_cards.length ? " Проверьте обновлённые черновики карточек." : ""));
     if (selected && !value.summary.groups.some(g => g.issue_id === filter)) setFilter("");
     setData({ run: value.summary, rows: data.rows.map(r => r.id === value.review.id ? value.review : r) });
     setEditing(undefined);
@@ -240,6 +242,7 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
         "Исходная версия правил недоступна." : "Часть данных не удалось обработать."} Сохранённые результаты доступны ниже.</p>}
       {editing && current && <ReviewEditor initial={editing.row} current={current}
         version={editing.version} run={run} cancel={() => setEditing(undefined)} saved={saved} reload={reload} syncError={error} />}
+      {cardId && <ResearchCard run={run} issueId={cardId} close={() => setCardId("")} reload={reload}/>}
       <div className="result-layout">
         <section className="panel groups">
           <h2 id="groups-title">Группы проблем</h2>
@@ -248,7 +251,7 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
             run.coverage.total_count === 0 ? "Нет успешных результатов." : "В текущей разметке нет назначенных проблем."}</p>}
           {run.groups.map(group => <button key={group.issue_id} aria-pressed={filter === group.issue_id}
             onClick={() => showGroup(group.issue_id)}>
-            <small>{group.category}</small>
+            <small>{group.category}{group.card_state === "verified" && " · Подтверждена"}</small>
             <span><b>{group.title}</b><strong>{group.count}</strong></span>
             <span className="bar-line"><span><i style={{width: group.share_pct + "%"}}/></span>
               {group.share_pct.toLocaleString("ru-RU")} %</span>
@@ -257,6 +260,9 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
         <section className="panel sources" ref={sources}>
           <h2>{selected?.title ?? "Исходные отзывы"} {visible && <span>{visible.length}</span>}</h2>
           {selected && <p>{selected.definition}</p>}
+          {selected && !active(run) && <button className="open-card" onClick={() => {
+            setNotice(""); setCardId(selected.issue_id);
+          }}>Карточка проблемы · {selected.card_state === "verified" ? "Подтверждена" : "Черновик"} →</button>}
           <div className="filters">
             {[["","Все строки"],["check","На проверку"],["missing","Без решения"],["excluded","Исключённые"]].map(([value,label]) =>
               <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}

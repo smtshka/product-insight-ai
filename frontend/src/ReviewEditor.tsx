@@ -6,12 +6,21 @@ export const reasons = { no_complaint: "Без жалобы", ambiguous: "Нео
 export const sources = { manual: "Вручную", demo: "Демо", live: "Модель" };
 export type Problem = { issue_id: string; start: number; end: number; quote: string; source: keyof typeof sources };
 export type Decision = { reason: keyof typeof reasons | null; problems: Problem[]; source_row: number };
-export type Edit = { revision: number; created_at: string; actor: string; before_json: Decision; after_json: Decision };
-export type Result = { revision: number; summary: Run; review: Review; affected_issue_ids: string[] };
+type CardHistory = {
+  title: string; state: "verified" | "draft"; hypothesis: string; question: string; selected_rows: number[];
+};
+type RecordState = CardHistory | (Decision & { affected_cards?: { issue_id: string; state: string }[] });
+export type Edit = { revision: number; created_at: string; actor: string; before_json: RecordState; after_json: RecordState };
+export type Result = { revision: number; summary: Run; review: Review; affected_issue_ids: string[]; affected_cards: { issue_id: string }[] };
 
 const title = (issues: Issue[], id: string) => issues.find(issue => issue.issue_id === id)?.title;
 
-function DecisionView({ state, issues }: { state: Decision; issues: Issue[] }) {
+function DecisionView({ state, issues }: { state: RecordState; issues: Issue[] }) {
+  if ("title" in state) return <div className="decision">
+    <b>{state.state === "verified" ? "Подтверждена" : "Черновик"}</b>
+    <span>Цитаты из строк · {state.selected_rows.join(", ") || "не выбраны"}</span>
+    <p>Гипотеза · {state.hypothesis || "—"}</p><p>Вопрос · {state.question || "—"}</p>
+  </div>;
   return <div className="decision">
     {state.problems.map(p => <div key={p.issue_id}>
       <b>{title(issues, p.issue_id)}</b> · {sources[p.source]}
@@ -19,6 +28,9 @@ function DecisionView({ state, issues }: { state: Decision; issues: Issue[] }) {
     </div>)}
     {state.reason && <span>{reasons[state.reason]}</span>}
     {!state.reason && !state.problems.length && "Без решения"}
+    {state.affected_cards?.map(card => <small key={card.issue_id}>
+      {title(issues, card.issue_id)} · {card.state === "verified" ? "подтверждена" : "черновик"}
+    </small>)}
   </div>;
 }
 
@@ -27,7 +39,7 @@ export function EditLog({ edits, issues }: { edits: Edit[]; issues: Issue[] }) {
     <summary>История правок <span>{edits.length}</span></summary>
     {!edits.length && <p>Ручных изменений пока нет.</p>}
     {edits.slice().reverse().map(e => <div className="event" key={e.revision}>
-      <b>Строка № {e.after_json.source_row}</b> · Версия {e.revision}
+      <b>{"title" in e.after_json ? "Карточка · " + e.after_json.title : "Строка № " + e.after_json.source_row}</b> · Версия {e.revision}
       <small>{new Date(e.created_at).toLocaleString("ru-RU")} · {e.actor}</small>
       <div className="compare">
         <div><small>До правки</small><DecisionView issues={issues} state={e.before_json}/></div>
