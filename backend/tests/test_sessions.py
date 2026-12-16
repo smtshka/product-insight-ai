@@ -42,9 +42,10 @@ def scenario(monkeypatch):
         connection.commit()
 
     prepare(db, read_taxonomy())
-    app = create_app(db, workers=False)
 
-    def invoke(test):
+    def invoke(test, provider=None):
+        app = create_app(db, workers=False, provider=provider)
+
         async def run():
             async with app.router.lifespan_context(app):
                 def client():

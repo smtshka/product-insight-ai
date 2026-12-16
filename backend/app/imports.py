@@ -216,7 +216,7 @@ def classify_rows(records, policy):
     return rows
 
 
-def preview(filename: str, data: bytes, options: Options):
+def preview(filename: str, data: bytes, options: Options, *, mode="demo"):
     check_limit(len(data), MAX_FILE, "file_too_large", "Файл превышает 5 МиБ")
     if not data:
         raise ApiError("empty_file", "Файл пуст.")
@@ -238,10 +238,10 @@ def preview(filename: str, data: bytes, options: Options):
     fingerprint = None
     if options.column is not None:
         parameters = dict(rules=RULES_VERSION, format=ext, sheet=sheet, separator=delimiter,
-                          options=options.model_dump(mode="json"), mode="demo")
+                          options=options.model_dump(mode="json"), mode=mode)
         digest = sha256(data).digest()
         fingerprint = sha256(digest + json.dumps(parameters, sort_keys=True).encode()).hexdigest()
-    return dict(mode="demo", columns=headers, sheet=sheet, warnings=warnings, examples=examples,
+    return dict(mode=mode, columns=headers, sheet=sheet, warnings=warnings, examples=examples,
                 rows=rows, row_count=len(records), eligible_count=count, delimiter=delimiter,
                 duplicate_count=sum(row["duplicate_of"] is not None for row in rows),
                 excluded_count=len(rows) - count, fingerprint=fingerprint,

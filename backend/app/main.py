@@ -10,6 +10,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from .catalog import ROOT, demo_examples, read_taxonomy
+from .mozg import Mozg
 from .classification import CallLimits
 from .database import is_ready, make_engine
 from .errors import ApiError, api_error
@@ -34,7 +35,7 @@ def delete_expired(engine):
         """))
 
 
-def create_app(engine: Engine | None = None, *, workers: bool = True) -> FastAPI:
+def create_app(engine: Engine | None = None, *, workers: bool = True, provider: Mozg | None = None) -> FastAPI:
     if os.getenv("APP_MODE", "demo") != "demo":
         raise RuntimeError("configuration_unavailable")
 
@@ -43,8 +44,8 @@ def create_app(engine: Engine | None = None, *, workers: bool = True) -> FastAPI
         app.state.engine = engine if engine is not None else make_engine()
         tasks = [asyncio.create_task(cleanup_sessions(app.state.engine))]
         if workers and isinstance(app.state.engine, Engine):
-            tasks.append(asyncio.create_task(worker.loop(app.state.engine, maintenance=True)))
-            tasks.extend(asyncio.create_task(worker.loop(app.state.engine)) for _ in range(2))
+            tasks.append(asyncio.create_task(worker.loop(app.state.engine, maintenance=True, provider=provider)))
+            tasks.extend(asyncio.create_task(worker.loop(app.state.engine, provider=provider)) for _ in range(2))
         try:
             yield
         finally:
@@ -55,6 +56,8 @@ def create_app(engine: Engine | None = None, *, workers: bool = True) -> FastAPI
                 app.state.engine.dispose()
 
     app = FastAPI(title="Product Insight AI", lifespan=lifespan)
+    app.state.provider = provider
+    app.state.mode = "live" if provider else "demo"
     app.state.call_limits = CallLimits.from_env()
     app.add_exception_handler(ApiError, api_error)
     app.include_router(router)
@@ -84,19 +87,19 @@ def create_app(engine: Engine | None = None, *, workers: bool = True) -> FastAPI
 
     @app.get("/health/live")
     def live():
-        return {"status": "alive", "mode": "demo"}
+        return {"status": "alive", "mode": app.state.mode}
 
     @app.get("/health/ready")
     def ready(response: Response):
         if not is_ready(app.state.engine, taxonomy):
             response.status_code = 503
-            return {"status": "not_ready", "mode": "demo"}
-        return {"status": "ready", "mode": "demo"}
+            return {"status": "not_ready", "mode": app.state.mode}
+        return {"status": "ready", "mode": app.state.mode}
 
     @app.get("/api/v1/taxonomy")
     def catalog():
         return {
-            "mode": "demo",
+            "mode": app.state.mode,
             "version": taxonomy.version,
             "items": [
                 {"key": key, "category": category.title, "title": entity.title,

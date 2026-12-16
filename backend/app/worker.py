@@ -1,15 +1,15 @@
-"""PostgreSQL-backed workers for local demo rules only."""
+"""PostgreSQL-backed workers for demo and isolated provider processing."""
 
 import asyncio
 import logging
 from dataclasses import dataclass
 from uuid import UUID, uuid4
 
-from psycopg.types.json import Jsonb
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from . import demo
+from . import budget, demo
+from .queue_state import advance, fail_remaining, store_results
 from .catalog import VERSION, read_taxonomy
 from .classification import BatchResult, validate_batch
 
@@ -23,60 +23,49 @@ class Claim:
     rows: tuple
 
 
-def advance(conn, run_id, error=None):
-    counts = conn.execute(text("""
-        SELECT count(*) FILTER (WHERE status IN ('pending','processing')) AS active,
-               count(*) FILTER (WHERE status='succeeded') AS ok
-        FROM reviews WHERE run_id=:run
-    """), {"run": run_id}).one()
-    conn.execute(text("""
-        UPDATE runs SET revision=revision+1, stop_reason=coalesce(:error,stop_reason),
-          status=CASE WHEN :active>0 THEN 'running' WHEN :ok=eligible_count THEN 'completed'
-                      WHEN :ok=0 THEN 'failed' ELSE 'partial' END,
-          finished_at=CASE WHEN :active=0 THEN clock_timestamp() END
-        WHERE id=:run
-    """), dict(run=run_id, active=counts.active, ok=counts.ok, error=error))
-
-
-def fail_remaining(conn, run_id, error):
-    conn.execute(text("""
-        UPDATE reviews SET status='failed', error_type=:error, finished_at=clock_timestamp(),
-            lease_until=NULL,claim_id=NULL
-        WHERE run_id=:run AND status IN ('pending','processing')
-    """), dict(run=run_id, error=error))
-    advance(conn, run_id, error)
-
-
-def claim(engine):
+def claim(engine, provider=None):
+    mode = "live" if provider else "demo"
     with engine.begin() as conn:
         # Keep the capacity check and assignment atomic even with concurrent pollers.
         if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(31002)")):
             return None
         if conn.scalar(text("SELECT count(DISTINCT claim_id) FROM reviews WHERE status='processing'")) >= 2:
             return None
+        if provider and conn.scalar(text("""
+            SELECT retry_at>clock_timestamp() AND unresolved=0 AND NOT payment_required FROM usage_hold
+        """)):
+            return None
         run = conn.execute(text("""
             SELECT a.* FROM runs a JOIN sessions s ON s.id=a.session_id
-            WHERE a.mode='demo' AND a.status IN ('queued','running') AND s.expires_at>clock_timestamp()
+            WHERE a.mode=:mode AND a.status IN ('queued','running') AND s.expires_at>clock_timestamp()
               AND NOT EXISTS (SELECT FROM reviews WHERE run_id=a.id AND status='processing')
               AND EXISTS (SELECT FROM reviews WHERE run_id=a.id AND status='pending'
                           AND next_attempt_at<=clock_timestamp())
             ORDER BY a.last_claim_at NULLS FIRST,a.created_at,a.id
             LIMIT 1 FOR UPDATE OF a SKIP LOCKED
-        """)).one_or_none()
+        """), {"mode": mode}).one_or_none()
         if not run:
             return None
-        if (run.rules_version, run.schema_version, run.taxonomy_version) != (
+        if provider:
+            if not provider.matches(run):
+                fail_remaining(conn, run.id, "configuration_unavailable")
+                return None
+        elif (run.rules_version, run.schema_version, run.taxonomy_version) != (
                 demo.VERSION, demo.SCHEMA, VERSION):
             fail_remaining(conn, run.id, "configuration_unavailable")
             return None
         candidates = conn.execute(text("""
-            SELECT id,source_row,original_text FROM reviews
+            SELECT id,source_row,original_text,batch_cap,repair_code,budget_waits FROM reviews
             WHERE run_id=:run AND status='pending' AND next_attempt_at<=clock_timestamp()
             ORDER BY next_attempt_at,source_row LIMIT 5 FOR UPDATE SKIP LOCKED
         """), {"run": run.id})
         size = 0
         rows = []
+        cap = 5
         for row in candidates:
+            cap = min(cap, 1 if row.repair_code else row.batch_cap)
+            if len(rows) >= cap or (rows and row.budget_waits != rows[0].budget_waits):
+                break
             size += len(row.original_text)
             if size > 4000:
                 break
@@ -85,10 +74,11 @@ def claim(engine):
             return None
         batch = Claim(run.id, uuid4(), tuple(rows))
         conn.execute(text("""
-            UPDATE reviews SET status='processing',claim_id=:claim,attempts=attempts+1,
+            UPDATE reviews SET status='processing',claim_id=:claim,attempts=attempts+:increment,
+                wait_reason=NULL,
                 started_at=coalesce(started_at,now()),lease_until=statement_timestamp()+interval '120 seconds'
             WHERE id=ANY(:ids)
-        """), {"claim": batch.claim_id, "ids": [r.id for r in rows]})
+        """), {"claim": batch.claim_id, "increment": 0 if provider else 1, "ids": [r.id for r in rows]})
         conn.execute(text("""
             UPDATE runs SET status='running',revision=revision+1,started_at=coalesce(started_at,now()),
                             last_claim_at=clock_timestamp() WHERE id=:run
@@ -133,29 +123,9 @@ def finish(engine, batch, output):
             advance(conn, batch.run_id, "invalid_output")
             return True
 
-        issues = {(i.category, i.subcategory, i.entity): i.id for i in
-                  conn.execute(text("SELECT * FROM issues WHERE run_id=:run"), params)}
-        rows = {r.source_row: r for r in batch.rows}
-        if sorted(r.row_id for r in output.items) != sorted(rows):
+        if sorted(r.row_id for r in output.items) != sorted(r.source_row for r in batch.rows):
             raise ValueError("invalid_ids")
-        links = []
-        for result in output.items:
-            row = rows[result.row_id]
-            conn.execute(text("""
-                UPDATE reviews SET status='succeeded',validated_output=:output,current_reason=:reason,
-                    finished_at=clock_timestamp(),claim_id=NULL,lease_until=NULL,error_type=NULL
-                WHERE id=:id AND run_id=:run AND claim_id=:claim
-            """), dict(params, id=row.id, output=Jsonb(result.model_dump()), reason=result.reason))
-            for p in result.problems:
-                start = row.original_text.index(p.quote)
-                links.append(dict(run=batch.run_id, review=row.id,
-                                  issue=issues[p.category, p.subcategory, p.entity],
-                                  start=start, end=start + len(p.quote)))
-        if links:
-            conn.execute(text("""
-                INSERT INTO review_issues(run_id,review_id,issue_id,quote_start,quote_end,source)
-                VALUES (:run,:review,:issue,:start,:end,'demo')
-            """), links)
+        store_results(conn, batch, output.items, "demo")
         advance(conn, batch.run_id)
         return True
 
@@ -188,10 +158,15 @@ def recover(engine):
                 advance(conn, run.id, "lease_expired" if any(r.status == "failed" for r in recovered) else None)
 
 
-def process_one(engine):
-    batch = claim(engine)
+def process_one(engine, provider=None):
+    batch = claim(engine, provider)
     if not batch:
         return False
+    if provider:
+        payload = provider.payload(batch)
+        if not budget.reserve(engine, batch, provider) or not budget.dispatch(engine, batch, provider):
+            return False
+        return budget.finish(engine, batch, provider.generate(batch, payload))
     try:
         result = evaluate(batch)
     except (ValueError, OSError):
@@ -199,10 +174,16 @@ def process_one(engine):
     return finish(engine, batch, result)
 
 
-async def loop(engine, *, maintenance=False):
+async def loop(engine, *, maintenance=False, provider=None):
     while True:
         try:
-            worked = await asyncio.to_thread(recover if maintenance else process_one, engine)
+            if maintenance:
+                await asyncio.to_thread(recover, engine)
+                if provider:
+                    await asyncio.to_thread(budget.expire, engine)
+                worked = False
+            else:
+                worked = await asyncio.to_thread(process_one, engine, provider)
         except SQLAlchemyError:
             log.warning("queue_database_unavailable")
             worked = False

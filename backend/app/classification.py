@@ -50,18 +50,22 @@ def validate_batch(raw: str, inputs: dict[int, str], taxonomy: Taxonomy) -> Batc
         raise ValueError("invalid_ids")
     allowed = {key for key, *_ in taxonomy.entries()}
     for row in batch.items:
-        if (not row.problems and row.reason is None) or (
-            row.problems and row.reason == "no_complaint"
-        ):
-            raise ValueError("invalid_reason")
-        seen = set()
-        for problem in row.problems:
-            key = f"{problem.category}/{problem.subcategory}/{problem.entity}"
-            if key not in allowed:
-                raise ValueError("invalid_key")
-            if key in seen:
-                raise ValueError("duplicate_key")
-            seen.add(key)
-            if not problem.quote.strip() or problem.quote not in inputs[row.row_id]:
-                raise ValueError("quote_mismatch")
+        validate_row(row, inputs[row.row_id], allowed)
     return batch
+
+
+def validate_row(row: ReviewResult, original: str, allowed: set[str]):
+    if (not row.problems and row.reason is None) or (
+        row.problems and row.reason == "no_complaint"
+    ):
+        raise ValueError("invalid_reason")
+    seen = set()
+    for problem in row.problems:
+        key = f"{problem.category}/{problem.subcategory}/{problem.entity}"
+        if key not in allowed:
+            raise ValueError("invalid_key")
+        if key in seen:
+            raise ValueError("duplicate_key")
+        seen.add(key)
+        if not problem.quote.strip() or problem.quote not in original:
+            raise ValueError("quote_mismatch")

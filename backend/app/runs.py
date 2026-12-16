@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Request
 from sqlalchemy import text
 
-from . import demo, sessions
+from . import demo, mozg, sessions
 from .catalog import Taxonomy, read_taxonomy
 from .errors import ApiError
 
@@ -20,7 +20,7 @@ def receipt(row):
                 eligible_count=row.eligible_count)
 
 
-def create_run(engine, owner, proof, result):
+def create_run(engine, owner, proof, result, provider=None, dataset=None):
     with engine.begin() as conn:
         # Serialize only the short admission transaction, never file parsing or classification.
         conn.execute(text("SELECT pg_advisory_xact_lock(31001)"))
@@ -30,7 +30,7 @@ def create_run(engine, owner, proof, result):
             SELECT * FROM runs WHERE session_id=:owner AND request_id=:request
         """), args).one_or_none()
         if prior:
-            if prior.fingerprint != proof.fingerprint:
+            if prior.fingerprint != proof.fingerprint or prior.mode != result["mode"]:
                 raise ApiError("request_conflict", "Этот запрос уже связан с другим файлом или настройками.", 409)
             return receipt(prior)
 
@@ -47,22 +47,28 @@ def create_run(engine, owner, proof, result):
                              {"v": taxonomy.version}).one_or_none()
         if (not saved or saved.checksum != taxonomy.checksum()
                 or saved.content_json != taxonomy.model_dump()
-                or set(demo.RULES) != {key for key, *_ in taxonomy.entries()}):
+                or (not provider and set(demo.RULES) != {key for key, *_ in taxonomy.entries()})
+                or (provider and provider.taxonomy.checksum() != taxonomy.checksum())):
             raise ApiError("configuration_unavailable", "Справочник временно недоступен.", 503)
 
         run = conn.execute(text("""
             INSERT INTO runs(id,session_id,request_id,fingerprint,format,sheet,column_name,
                              delimiter,journey,period_from,period_to,duplicate_policy,eligible_count,
-                             mode,taxonomy_version,rules_version,schema_version)
+                             mode,taxonomy_version,rules_version,schema_version,
+                             model_version,prompt_version,dataset_version,dataset_hash,call_limit)
             VALUES (:id,:owner,:request,:fp,:format,:sheet,:column,:delimiter,:journey,:start,:end,
-                    :policy,:total,'demo',:taxonomy,:rules,:schema)
+                    :policy,:total,:mode,:taxonomy,:rules,:schema,:model,:prompt,:dataset,:digest,:limit)
             RETURNING *
         """), dict(args, id=uuid4(), fp=proof.fingerprint,
                    format="xlsx" if result["sheet"] else "csv", sheet=result["sheet"],
                    column=proof.column, delimiter=result["delimiter"], journey=proof.journey,
                    start=proof.period_from, end=proof.period_to, policy=proof.duplicate_policy,
                    total=result["eligible_count"], taxonomy=taxonomy.version,
-                   rules=demo.VERSION, schema=demo.SCHEMA)).one()
+                   mode="live" if provider else "demo", rules=mozg.VERSION if provider else demo.VERSION,
+                   model=mozg.MODEL if provider else None,
+                   schema=mozg.SCHEMA if provider else demo.SCHEMA, prompt=provider.version if provider else None,
+                   dataset=dataset.version if dataset else None, digest=dataset.digest if dataset else None,
+                   limit=provider.limits.per_run if provider else None)).one()
         conn.execute(text("""
             INSERT INTO issues(id,run_id,category,subcategory,entity)
             VALUES (:id,:run,:category,:sub,:entity)
@@ -162,7 +168,7 @@ def history(request: Request):
         runs = conn.execute(text("""
             SELECT * FROM runs WHERE session_id=:owner ORDER BY created_at DESC,id
         """), {"owner": owner}).all()
-        return dict(mode="demo", items=summaries(conn, runs) if runs else [])
+        return dict(mode=request.app.state.mode, items=summaries(conn, runs) if runs else [])
 
 
 @router.get("/{run_id}")
@@ -195,10 +201,23 @@ def run_detail(conn, run):
                    share_pct=percent(sizes[i["issue_id"]], run.eligible_count))
               for i in directory if i["issue_id"] in sizes]
     groups.sort(key=lambda i: -i["count"])
+    budget = None
+    waiting = None
+    if run.mode == "live":
+        held = conn.scalar(text("SELECT unresolved>0 OR payment_required FROM usage_hold"))
+        budget = dict(call_limit=run.call_limit, used_calls=run.used_calls, reserved_calls=run.reserved_calls,
+                      confirmed_tokens=run.confirmed_tokens, unknown_calls=run.unknown_calls,
+                      token_threshold=500_000, on_hold=held)
+        waiting = conn.execute(text("""
+            SELECT wait_reason,next_attempt_at FROM reviews
+            WHERE run_id=:run AND status='pending' AND wait_reason IS NOT NULL
+            ORDER BY next_attempt_at LIMIT 1
+        """), params).one_or_none()
     return dict(totals, taxonomy_version=run.taxonomy_version,
                 rules_version=run.rules_version, issues=directory, groups=groups,
                 needs_review_count=uncertain, error_counts=errors,
-                budget=None, wait_reason=None, retry_at=None)
+                budget=budget, wait_reason=waiting and waiting.wait_reason,
+                retry_at=waiting and waiting.next_attempt_at)
 
 
 def saved_taxonomy(conn, run):

@@ -44,8 +44,9 @@ def session(request: Request, response: Response):
                                 samesite="lax", path="/",
                                 secure=request.url.scheme == "https" or
                                 configured_origin(request).startswith("https://"))
-    return dict(mode="demo", expires_at=expires_at, limits={**LIMITS, "uploads_per_minute": 5},
-                journeys=["phone_transfer"], allowed_datasets=[])
+    provider = request.app.state.provider
+    return dict(mode=request.app.state.mode, expires_at=expires_at, limits={**LIMITS, "uploads_per_minute": 5},
+                journeys=["phone_transfer"], allowed_datasets=[d.version for d in provider.datasets] if provider else [])
 
 
 def check_origin(request: Request):

@@ -16,5 +16,5 @@ async def api_error(request: Request, exc: ApiError):
     headers = {"Cache-Control": "no-store"}
     if exc.retry_after:
         headers["Retry-After"] = str(exc.retry_after)
-    return JSONResponse({"mode": "demo", "error": exc.details}, status_code=exc.status,
+    return JSONResponse({"mode": request.app.state.mode, "error": exc.details}, status_code=exc.status,
                         headers=headers)

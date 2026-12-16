@@ -62,13 +62,14 @@ async def read_upload(request):
         await form.close()
 
 
-def process(engine, owner, upload, confirm):
+def process(engine, owner, upload, confirm, provider=None):
+    mode = "live" if provider else "demo"
     filename, data, params = upload
     try:
         if confirm:
             proof = Confirmation.model_validate(params)
             sessions.require_preview(engine, owner, proof.fingerprint)
-            if proof.expected_mode != "demo":
+            if proof.expected_mode != mode:
                 raise ApiError("mode_changed", "Режим изменился. Повторите предпросмотр.", 409)
             options = Options.model_validate(proof.model_dump(include=set(Options.model_fields)))
         else:
@@ -76,7 +77,10 @@ def process(engine, owner, upload, confirm):
     except ValidationError:
         raise ApiError("invalid_options", "Проверьте параметры, даты и подтверждение данных.") from None
 
-    result = preview(filename, data, options)
+    if provider and not provider.configured():
+        raise ApiError("configuration_unavailable", "Нет ключа для обработки.", 503)
+    result = preview(filename, data, options, mode=mode)
+    dataset = provider.approve(data, options.column, result) if provider else None
     if not confirm:
         sessions.record_preview(engine, owner, result["fingerprint"])
         return result
@@ -87,7 +91,7 @@ def process(engine, owner, upload, confirm):
         raise ApiError("no_eligible_rows", "Нет пригодных отзывов для подтверждения.")
     if not result["can_confirm"]:
         raise ApiError("period_required", "Укажите начало и конец периода в предпросмотре.")
-    return create_run(engine, owner, proof, result)
+    return create_run(engine, owner, proof, result, provider, dataset)
 
 
 def form_schema(confirm):
@@ -101,10 +105,12 @@ def form_schema(confirm):
 @router.post("/preview", openapi_extra=form_schema(False))
 async def preview_file(request: Request, response: Response, owner=Depends(sessions.authorize_upload)):
     response.headers["Cache-Control"] = "no-store"
-    return await run_in_threadpool(process, request.app.state.engine, owner, await read_upload(request), False)
+    return await run_in_threadpool(process, request.app.state.engine, owner, await read_upload(request), False,
+                                   request.app.state.provider)
 
 
 @router.post("/runs", status_code=202, openapi_extra=form_schema(True))
 async def start_run(request: Request, response: Response, owner=Depends(sessions.authorize_upload)):
     response.headers["Cache-Control"] = "no-store"
-    return await run_in_threadpool(process, request.app.state.engine, owner, await read_upload(request), True)
+    return await run_in_threadpool(process, request.app.state.engine, owner, await read_upload(request), True,
+                                   request.app.state.provider)
