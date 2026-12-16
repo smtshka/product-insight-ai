@@ -3,3 +3,7 @@
 *.yaml text eol=lf
 *.yml text eol=lf
 Dockerfile text eol=lf
+evaluation/** text eol=lf
+taxonomy/*.json text eol=lf
+prompts/*.txt text eol=lf
+samples/demo/*.json text eol=lf
