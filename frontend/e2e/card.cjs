@@ -64,8 +64,19 @@ async function test(browser) {
   }, fragment);
   await page.locator(".chosen").filter({ hasText: fragment }).waitFor();
   await page.locator(".binding").filter({ hasText: group }).getByText("Заменить цитату").click();
+  const apiUrl = new URL("/api/v1/runs/" + run.run_id, url).href;
+  const oldSummary = await (await context.request.get(apiUrl)).json();
+  const oldRows = await (await context.request.get(apiUrl + "/reviews")).json();
+  // Replay stale snapshots after a successful edit, then allow the next poll through.
+  await page.route(apiUrl, route => route.fulfill({ json: oldSummary }), { times: 1 });
+  await page.route(apiUrl + "/reviews", route => route.fulfill({ json: oldRows }), { times: 1 });
+  const staleRows = page.waitForResponse(r => r.url() === apiUrl + "/reviews");
   await page.locator(".edit-footer .primary").click();
   await page.locator(".change-notice").waitFor();
+  assert.equal((await (await staleRows).json()).revision, oldRows.revision);
+  await page.locator(".edit-log").waitFor();
+  assert.equal(Number(await page.locator(".overview").getAttribute("data-revision")), oldSummary.revision + 1);
+  assert.match(await page.locator('.source-row[data-row="7"]').innerText(), /Вручную/);
   await openCard(page);
   assert.match(await dialog.locator(".observation").innerText(), /2 из 9/);
   const quotes = dialog.getByRole("checkbox");
@@ -126,7 +137,7 @@ async function test(browser) {
   await other.getByText("Взять сохранённую версию").click();
   assert.equal(await other.locator("#question").inputValue(), question);
   assert.deepEqual(errors, []);
-  console.log("PASS demo import, retry, empty filter, history, review, draft, verify, TXT, mobile, conflict");
+  console.log("PASS demo import, retry, empty filter, history, review, stale reads, draft, verify, TXT, mobile, conflict");
   await context.close();
 }
 

@@ -1,4 +1,4 @@
-name: Проверка каркаса
+name: Проверка приложения
 
 on: [push, pull_request]
 
@@ -22,6 +22,13 @@ jobs:
           curl -fsS http://127.0.0.1:8000/health/ready | grep -q ready
       - name: Запустить тесты без внешнего API
         run: docker compose exec -T -e RUN_DB_TESTS=1 app python -m pytest -p no:cacheprovider -q backend/tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Пройти сценарий импорта и экспорта в Chrome
+        run: |
+          npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
+          npm --prefix frontend run test:e2e
       - name: Остановить тестовое окружение
         if: always()
         run: docker compose down --volumes

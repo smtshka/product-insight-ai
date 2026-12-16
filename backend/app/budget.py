@@ -29,12 +29,21 @@ class Locked:
     def valid(self):
         return all(r.lease_until > self.now for r in self.rows)
 
-    def stop(self, provider):
+    def stop(self, conn, provider):
         if self.expired:
             return "session_expired"
         if self.hold.payment_required:
             return "payment_required"
-        if self.hold.unresolved:
+        if self.hold.unresolved or self.hold.review_required:
+            return "usage_unknown"
+        # A previous dispatch can time out between maintenance passes. Fail closed
+        # while it awaits recovery, even if a different run owns this reservation.
+        if conn.scalar(text("""
+            SELECT EXISTS (
+                SELECT FROM calls c JOIN reviews r ON r.run_id=c.run_id AND r.claim_id=c.claim_id
+                WHERE c.sent_or_possible AND c.state='reserved' AND r.lease_until<=clock_timestamp()
+            )
+        """)):
             return "usage_unknown"
         if not provider.matches(self.run):
             return "configuration_unavailable"
@@ -50,39 +59,48 @@ def reservation_day(conn):
     return conn.scalar(text("SELECT (clock_timestamp() AT TIME ZONE 'UTC')::date"))
 
 
-def lock(conn, batch, *, opening=False):
+def lock_run(conn, run_id, *, opening=False):
     # All writers serialize first on the persistent hold. A call's day never changes.
     hold = conn.execute(text("SELECT * FROM usage_hold FOR UPDATE")).one()
-    args = dict(run=batch.run_id, claim=batch.claim_id)
-    day = conn.scalar(text("SELECT budget_day FROM calls WHERE claim_id=:claim"), args)
+    args = dict(run=run_id)
+    day = conn.scalar(text("SELECT budget_day FROM calls WHERE run_id=:run AND state='reserved'"), args)
     if opening:
         if day is not None:
             return None
         day = reservation_day(conn)
         conn.execute(text("INSERT INTO daily_usage(day_utc) VALUES (:day) ON CONFLICT DO NOTHING"), {"day": day})
-    elif day is None:
-        return None
-    daily = conn.execute(text("SELECT * FROM daily_usage WHERE day_utc=:day FOR UPDATE"), {"day": day}).one()
+    daily = None
+    if day is not None:
+        daily = conn.execute(text("SELECT * FROM daily_usage WHERE day_utc=:day FOR UPDATE"), {"day": day}).one()
     run = conn.execute(text("""
-        SELECT * FROM runs WHERE id=:run AND mode='live' AND status='running' FOR UPDATE
+        SELECT * FROM runs WHERE id=:run AND mode='live' AND status IN ('queued','running') FOR UPDATE
     """), args).one_or_none()
     if not run:
         return None
     call = conn.execute(text("""
-        SELECT * FROM calls WHERE claim_id=:claim AND run_id=:run AND state='reserved' FOR UPDATE
+        SELECT * FROM calls WHERE run_id=:run AND state='reserved' FOR UPDATE
     """), args).one_or_none()
-    if not opening and not call:
-        return None
     rows = conn.execute(text("""
         SELECT * FROM reviews WHERE run_id=:run AND status='processing' ORDER BY id FOR UPDATE
     """), args).all()
-    if (not rows or len(rows) != len(batch.rows) or any(r.claim_id != batch.claim_id for r in rows)
-            or {r.id for r in rows} != {r.id for r in batch.rows}):
-        return None
+    if call and (call.budget_day != day or set(call.review_ids) != {r.id for r in rows}
+                 or any(r.claim_id != call.claim_id for r in rows)):
+        raise RuntimeError("reservation_inconsistent")
     now, expired = conn.execute(text("""
         SELECT clock_timestamp(),expires_at<=clock_timestamp() FROM sessions WHERE id=:owner
     """), {"owner": run.session_id}).one()
     return Locked(hold, daily, run, call, rows, now, expired)
+
+
+def lock(conn, batch, *, opening=False):
+    ctx = lock_run(conn, batch.run_id, opening=opening)
+    if not ctx or (not opening and not ctx.call):
+        return None
+    if (not ctx.rows or len(ctx.rows) != len(batch.rows)
+            or any(r.claim_id != batch.claim_id for r in ctx.rows)
+            or {r.id for r in ctx.rows} != {r.id for r in batch.rows}):
+        return None
+    return ctx
 
 
 def postpone(conn, ctx, reason, until, increment=0):
@@ -104,7 +122,7 @@ def reserve(engine, batch, provider):
         if not ctx or not ctx.valid:
             return False
         run, day = ctx.run, ctx.daily
-        reason = ctx.stop(provider)
+        reason = ctx.stop(conn, provider)
         if reason:
             stop_run(conn, ctx, reason)
             return False
@@ -143,13 +161,13 @@ def dispatch(engine, batch, provider):
         ctx = lock(conn, batch)
         if not ctx or ctx.call.sent_or_possible:
             return False
-        stop = ctx.stop(provider)
+        stop = ctx.stop(conn, provider)
         if stop or not ctx.valid or (ctx.hold.retry_at and ctx.hold.retry_at > ctx.now):
             close(conn, ctx, Outcome((0, 0), stop or "not_sent"))
             if stop:
                 stop_run(conn, ctx, stop)
             elif not ctx.valid:
-                failed(conn, ctx, "lease_expired")
+                requeue_lost(conn, ctx)
             elif any(r.attempts >= 3 for r in ctx.rows):
                 failed(conn, ctx, "rate_limited")
             else:
@@ -183,7 +201,7 @@ def close(conn, ctx, outcome):
         """), args)
     if unknown:
         conn.execute(text("""
-            UPDATE usage_hold SET unresolved=unresolved+1,reconciliation=reconciliation || :entry
+            UPDATE usage_hold SET review_required=true,unresolved=unresolved+1,reconciliation=reconciliation || :entry
         """), {"entry": Jsonb({str(ctx.call.claim_id): {"day": ctx.call.budget_day.isoformat(),
                                                         "resolved_at": None}})})
     if outcome.error == "payment_required":
@@ -241,7 +259,7 @@ def finish(engine, batch, outcome):
         remaining = [row for row in ctx.rows if row.source_row not in accepted]
         if outcome.error == "payment_required" or ctx.hold.payment_required:
             stop_run(conn, ctx, "payment_required")
-        elif outcome.usage is None or ctx.hold.unresolved:
+        elif outcome.usage is None or ctx.hold.unresolved or ctx.hold.review_required:
             stop_run(conn, ctx, "usage_unknown")
         elif outcome.error in ("configuration_unavailable", "model_mismatch"):
             stop_run(conn, ctx, "configuration_unavailable")
@@ -252,26 +270,61 @@ def finish(engine, batch, outcome):
         return True
 
 
-def expire(engine):
-    # Only reclaim expired reservations. An uncertain dispatch must never be resubmitted.
-    from .worker import Claim
+def requeue_lost(conn, ctx):
+    # Attempts are recorded on reservation. Count a crash during preparation once too.
+    results = conn.execute(text("""
+        UPDATE reviews SET attempts=attempts+:extra, claim_id=NULL, lease_until=NULL,
+          status=CASE WHEN attempts+:extra>=3 THEN 'failed' ELSE 'pending' END,
+          error_type=CASE WHEN attempts+:extra>=3 THEN 'lease_expired' END,
+          finished_at=CASE WHEN attempts+:extra>=3 THEN clock_timestamp() END,
+          wait_reason=NULL, next_attempt_at=clock_timestamp()+interval '2 seconds'
+        WHERE run_id=:run AND status='processing' RETURNING status
+    """), dict(run=ctx.run.id, extra=int(ctx.call is None))).scalars().all()
+    advance(conn, ctx.run.id, "lease_expired" if "failed" in results else None)
 
+
+def recover_run(conn, ctx, provider):
+    reason = None
+    if ctx.expired:
+        reason = "session_expired"
+    elif ctx.hold.payment_required:
+        reason = "payment_required"
+    elif ctx.hold.unresolved or ctx.hold.review_required:
+        reason = "usage_unknown"
+    elif provider is None or not provider.matches(ctx.run):
+        reason = "configuration_unavailable"
+
+    if ctx.call and ctx.call.sent_or_possible:
+        if not ctx.valid:
+            close(conn, ctx, Outcome(None, "lease_expired"))
+            stop_run(conn, ctx, "usage_unknown")
+        elif reason:
+            # Keep the active reservation until the response or lease expiry.
+            changed = conn.execute(text("""
+                UPDATE reviews SET status='failed',error_type=:reason,wait_reason=NULL,
+                    finished_at=clock_timestamp() WHERE run_id=:run AND status='pending'
+            """), dict(run=ctx.run.id, reason=reason))
+            if changed.rowcount:
+                advance(conn, ctx.run.id, reason)
+        return
+    if not reason and ctx.valid:
+        return
+    if ctx.call:
+        close(conn, ctx, Outcome((0, 0), reason or "lease_expired"))
+    if reason:
+        stop_run(conn, ctx, reason)
+    else:
+        requeue_lost(conn, ctx)
+
+
+def recover(engine, provider):
     with engine.connect() as conn:
-        rows = conn.execute(text("""
-            SELECT run_id,claim_id,array_agg(id) AS ids FROM reviews
-            WHERE status='processing' AND lease_until<=clock_timestamp()
-              AND run_id IN (SELECT id FROM runs WHERE mode='live') GROUP BY run_id,claim_id
+        ids = conn.scalars(text("""
+            SELECT id FROM runs WHERE mode='live' AND status IN ('queued','running')
+            ORDER BY reserved_calls DESC,id
         """)).all()
-    for row in rows:
+    for run_id in ids:
         with engine.begin() as conn:
-            batch = Claim(row.run_id, row.claim_id, conn.execute(text(
-                "SELECT id FROM reviews WHERE id=ANY(:ids)"), {"ids": row.ids}).all())
-            ctx = lock(conn, batch)
-            if not ctx or ctx.valid:
-                continue
-            if ctx.call.sent_or_possible:
-                close(conn, ctx, Outcome(None, "lease_expired"))
-                stop_run(conn, ctx, "usage_unknown")
-            else:
-                close(conn, ctx, Outcome((0, 0), "lease_expired"))
-                failed(conn, ctx, "lease_expired")
+            ctx = lock_run(conn, run_id)
+            if ctx:
+                recover_run(conn, ctx, provider)

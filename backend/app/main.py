@@ -15,23 +15,29 @@ from .classification import CallLimits
 from .database import is_ready, make_engine
 from .errors import ApiError, api_error
 from .import_api import router
-from . import cards, edits, runs, worker
+from . import budget, cards, edits, runs, worker
 
 
-async def cleanup_sessions(engine):
+async def cleanup_sessions(engine, provider):
     while True:
         await asyncio.sleep(3600)
         try:
-            await asyncio.to_thread(delete_expired, engine)
+            await asyncio.to_thread(delete_expired, engine, provider)
         except SQLAlchemyError:
             continue
 
 
-def delete_expired(engine):
+def delete_expired(engine, provider=None):
+    budget.recover(engine, provider)
     with engine.begin() as conn:
+        conn.execute(text("SELECT singleton FROM usage_hold FOR UPDATE"))
+        conn.execute(text("""
+            SELECT r.id FROM runs r JOIN sessions s ON s.id=r.session_id
+            WHERE s.expires_at<=clock_timestamp() ORDER BY r.id FOR UPDATE OF r
+        """))
         conn.execute(text("""
             DELETE FROM sessions s WHERE expires_at <= clock_timestamp()
-            AND NOT EXISTS (SELECT FROM runs WHERE session_id=s.id AND status IN ('queued','running'))
+            AND NOT EXISTS (SELECT FROM runs WHERE session_id=s.id AND (status IN ('queued','running') OR reserved_calls>0))
         """))
 
 
@@ -42,8 +48,10 @@ def create_app(engine: Engine | None = None, *, workers: bool = True, provider: 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         app.state.engine = engine if engine is not None else make_engine()
-        tasks = [asyncio.create_task(cleanup_sessions(app.state.engine))]
+        tasks = []
         if workers and isinstance(app.state.engine, Engine):
+            await asyncio.to_thread(worker.recover, app.state.engine, provider)
+            tasks.append(asyncio.create_task(cleanup_sessions(app.state.engine, provider)))
             tasks.append(asyncio.create_task(worker.loop(app.state.engine, maintenance=True, provider=provider)))
             tasks.extend(asyncio.create_task(worker.loop(app.state.engine, provider=provider)) for _ in range(2))
         try:

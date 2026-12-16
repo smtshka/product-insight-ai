@@ -204,7 +204,7 @@ def run_detail(conn, run):
     budget = None
     waiting = None
     if run.mode == "live":
-        held = conn.scalar(text("SELECT unresolved>0 OR payment_required FROM usage_hold"))
+        held = conn.scalar(text("SELECT unresolved>0 OR review_required OR payment_required FROM usage_hold"))
         budget = dict(call_limit=run.call_limit, used_calls=run.used_calls, reserved_calls=run.reserved_calls,
                       confirmed_tokens=run.confirmed_tokens, unknown_calls=run.unknown_calls,
                       token_threshold=500_000, on_hold=held)

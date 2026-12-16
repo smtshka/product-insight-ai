@@ -27,12 +27,13 @@ def claim(engine, provider=None):
     mode = "live" if provider else "demo"
     with engine.begin() as conn:
         # Keep the capacity check and assignment atomic even with concurrent pollers.
-        if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(31002)")):
+        # Scope the mutex to the physical queue. Test schemas share one database.
+        if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(31002, 'runs'::regclass::oid::int)")):
             return None
         if conn.scalar(text("SELECT count(DISTINCT claim_id) FROM reviews WHERE status='processing'")) >= 2:
             return None
         if provider and conn.scalar(text("""
-            SELECT retry_at>clock_timestamp() AND unresolved=0 AND NOT payment_required FROM usage_hold
+            SELECT retry_at>clock_timestamp() AND unresolved=0 AND NOT review_required AND NOT payment_required FROM usage_hold
         """)):
             return None
         run = conn.execute(text("""
@@ -130,7 +131,8 @@ def finish(engine, batch, output):
         return True
 
 
-def recover(engine):
+def recover(engine, provider=None):
+    budget.recover(engine, provider)
     with engine.begin() as conn:
         runs = conn.execute(text("""
             SELECT a.id,s.expires_at<=clock_timestamp() AS expired
@@ -178,9 +180,8 @@ async def loop(engine, *, maintenance=False, provider=None):
     while True:
         try:
             if maintenance:
-                await asyncio.to_thread(recover, engine)
-                if provider:
-                    await asyncio.to_thread(budget.expire, engine)
+                await asyncio.sleep(30)
+                await asyncio.to_thread(recover, engine, provider)
                 worked = False
             else:
                 worked = await asyncio.to_thread(process_one, engine, provider)
@@ -191,4 +192,5 @@ async def loop(engine, *, maintenance=False, provider=None):
             # Leave any outstanding claim for lease recovery. Never log review content.
             log.error("queue_internal_error")
             worked = False
-        await asyncio.sleep(30 if maintenance else (0 if worked else 0.4))
+        if not maintenance:
+            await asyncio.sleep(0 if worked else 0.4)
