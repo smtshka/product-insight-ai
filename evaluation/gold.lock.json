@@ -11,10 +11,15 @@
     "prompts/repair.v1.txt": "afe67023c487b4377a25dca01a43308f0e70b8a489e0660ed545798b5d8dcd18",
     "backend/app/imports.py": "29913fa594677bf0171c801309e2d0191ee70dfa657387bfddc18427414e8a9a",
     "backend/app/classification.py": "81ea27e2103b9e5561effd926fd0e3f8d4b34aa7fb43b74693b4c35c056ad367",
-    "backend/app/mozg.py": "ef16f3f3c27f9b4ddb94599241aff29405369d3d585791aaa32a7551c5b8cf76",
-    "backend/app/worker.py": "0f6083a0551ca907cdcfd55199f9030f14146dae93472d59fb3ccc768b46114c",
-    "backend/app/budget.py": "b5986374b4c606e72de9cfeed99cdeae829649e372ff7a8261161d95dcfb8576",
-    "evaluation/corpus.py": "09c53259a7547336bffddbe041b4339749cb7feffbd3b89cf29aea686ecc6d48",
+    "backend/app/mozg.py": "db50983a5b925f7a0caa2eba68a9c91db0147766f421a974c988edadeeb46eaf",
+    "backend/app/worker.py": "60d094c7a9ed3d44351468fce31cb76328d8fe7ace1814edf77c4dd5d2642046",
+    "backend/app/budget.py": "5326b90495dcbbb320425742471a742623c616a249455691067de454a34d9926",
+    "backend/app/database.py": "e93b75ac55399e97027c7631c252ff53f0d525f5f5bd280e6e15d40202d1d0ef",
+    "backend/app/main.py": "dc4e5dfad0ab098bc6343a21ed1aab0f69e24ae3eeafed33e13a0d3f956c04bd",
+    "backend/app/runs.py": "fb9ce5054a9c336cde1bac3760d41ad2cdbb974cd468c12981ca66b677d8a9c3",
+    "backend/m02.py": "be32c60b6667dcba0f7abe3deaabab0c1f5f9dc473e767dac4329500b51e5322",
+    "backend/migrations/versions/0008_m02.py": "b18bf5ee79f208f02bc501d0837b7163661bfaa9cdfd167bea4c590bf3fb2ee4",
+    "evaluation/corpus.py": "37c0ca107cf98e487e586b86be531e76f7f95e00b46d8f19ff712ede48008d05",
     "evaluation/metrics.py": "35fa1ba7e6a5f81c0263f549978b07892b95bd89096334d55334d410deddd5bc",
     "evaluation/experiment.py": "8acff912bc518d6c22d265ef68c5c49456683df3a6662164654ed78add63299e",
     "evaluation/__main__.py": "b9bfdbe4c551ecd95a1852c43f87ae4d1fe99eeae6c6ac89b60209c73a59665b",
@@ -33,9 +38,9 @@
       "split": "smoke"
     }
   },
-  "sha256": "274200e0527b046fa2c201bd9fa0a57c51d6d19aa4267678156bcc256966bfc4",
+  "sha256": "f47693a74f7941f2ac98eb9788e2e8ee6bffb3ce122fe8c9a112bdd7bbcf3339",
   "approved": {
-    "sha256": "274200e0527b046fa2c201bd9fa0a57c51d6d19aa4267678156bcc256966bfc4",
+    "sha256": "f47693a74f7941f2ac98eb9788e2e8ee6bffb3ce122fe8c9a112bdd7bbcf3339",
     "decisions": {
       "T001": "approved",
       "T002": "approved",
@@ -159,19 +164,22 @@
       "C090": "approved"
     }
   },
-  "frozen_at": "2026-12-17T09:57:08.856946+00:00",
-  "approval_date": "2026-12-17",
+  "frozen_at": "2026-12-17T12:20:45.026475+00:00",
   "approved_by": "Владелец проекта Product Insight AI",
   "ai_reviewers": [
     "GPT-6.2",
     "Claude Opus 5.5"
   ],
-  "approval_basis": "Владелец утвердил весь комплект после двух AI-проверок и разрешения спорных случаев. Отметки по ID сформированы из общего решения владельца.",
   "case_notes": {
     "C018": {
       "reason": "ambiguous",
       "note": "GPT-6.2 отметил, что принадлежность банка получателю неоднозначна. По решению владельца сохранены оба ключа и reason=ambiguous с учётом контекста «при отправке в другой банк» и примеров C055 и C065."
     }
   },
-  "source_commit": "82408b5bc6f0f3c48bc7ba1621cf0c409f7e6470"
+  "approval_date": "2026-12-17",
+  "source_commit": "97285512ef40f2e85e4c2255a69988805a3a216d",
+  "approval_basis": "Владелец повторно утвердил комплект 7B-prep. Решения по 120 строкам перенесены из неизменённого эталона 7A. AI-рецензии относятся к разметке 7A.",
+  "previous_lock_sha256": "def2d38e99546b6d0441e7be64fecb5d427b8bb4d720f63ee66ae8d2f0734e6f",
+  "previous_bundle_sha256": "274200e0527b046fa2c201bd9fa0a57c51d6d19aa4267678156bcc256966bfc4",
+  "candidate_sha256": "ad12d87fc4efd0246ff5fbafe6b8a35fe2fb830f337a4cab44e34918e3586bab"
 }

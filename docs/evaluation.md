@@ -81,17 +81,24 @@ python -m evaluation score control run.json --lock gold.lock.json --judgments ju
 
 При исчерпании лимита, отказе доступа, HTTP 402, несовпадении модели или неопределённом исходе остановить эксперимент. При `usage_unknown` сохранить блокировку до операторской сверки. Не перезапускать частичный прогон ради улучшения показателей. Записать UTC, Git HEAD, хеши, UUID, версию модели, параметры, число запросов и исправлений, расход по БД и разницу кредитов в кабинете, время, причину остановки и остаток необработанных строк. Для M02 приложить результат `--status`, для контроля — снимок и отчёт по правилам выше. Не сохранять ключи и сырые ответы.
 
-### Будущая проверка M02 из PowerShell
+### Один реальный M02 из PowerShell
 
-**До отдельного разрешения владельца не выполнять платную команду.** В 7B-prep изменился код из манифеста. [Фиксация 7A](../evaluation/gold.lock.json) сохраняется для исходного коммита. [Кандидат 7B](../evaluation/gold.lock.candidate.json) содержит новые хеши и статус `pending_owner_approval`. Прежняя команда `verify` с фиксацией 7A закономерно отвергает новый код. Для сверки кандидата выполнить `python -m evaluation check` из окружения backend и сравнить SHA-256 комплекта. После повторного утверждения выполнить процедуру раздела 1 с новым листом, записав результат в отдельный `evaluation/gold.7b.lock.json`. Одобрение комплекта и разрешение расхода — отдельные решения. CLI проверяет фиксированный CSV и явный флаг, согласие владельца проверяет оператор.
+**Платную команду выполняет только владелец после отдельного решения о расходах.** Для `9728551` утверждён [комплект 7B-prep](../evaluation/gold.lock.json). [Кандидат](../evaluation/gold.lock.candidate.json) сохранён как история предложения. Для `verify` использовать именно `gold.lock.json`. CLI проверяет CSV и явный флаг. Проверку всего комплекта выполняет оператор до вызова.
 
 1. Локально из корня проекта в интерактивном PowerShell с настроенным `POSTGRES_PASSWORD` использовать один и тот же проект Compose и его сохранённый том. Включение `APP_MODE=live` не требуется и заблокировано. Проверить настройки отдельного ключа в кабинете Mozg, срок действия, отдельный лимит 5 кредитов, один запрос в минуту, параллельность 1. Зафиксировать расход и доступный остаток до отправки. Не запускать одновременно другие эксперименты.
 
 ```powershell
+$lock = 'evaluation/gold.lock.json'
+$expected = '2f663d73327fe10504431d6dc5c8d3c909cc9fa30dc235ab7b7e9814efe4f7b1'
+if ((Get-FileHash -LiteralPath $lock -Algorithm SHA256).Hash -ne $expected) { throw 'Lock mismatch' }
+.\.venv\Scripts\python.exe -m evaluation verify $lock
+if ($LASTEXITCODE) { throw 'Verification failed' }
 docker compose up -d --build --wait
 if ($LASTEXITCODE) { throw 'Compose failed' }
 docker compose exec -T app python -m backend.m02 --status
+if ($LASTEXITCODE) { throw 'M02 status failed' }
 docker compose exec -T app python -m backend.reconcile status
+if ($LASTEXITCODE) { throw 'Reconciliation status failed' }
 ```
 
 2. Остановиться при ошибке, `consumed=true`, ненулевом `unresolved`, `review_required=true` или `payment_required=true`. Убедиться, что есть отдельное разрешение на реальную передачу T006–T008. Только тогда выполнить следующую команду один раз. Ввести ключ только в скрытом запросе `MOZG_API_KEY`. Не указывать его в строке PowerShell, файле или окружении Compose. Не добавлять `-T` к интерактивному вызову. CLI использует ключ только в одноразовом контейнере и очищает переменную процесса в `finally`.
@@ -100,7 +107,12 @@ docker compose exec -T app python -m backend.reconcile status
 docker compose run --rm --no-deps app python -m backend.m02 --approve-one-paid-request
 ```
 
-3. При любом исходе, включая обрыв терминала, повторять только команды чтения из шага 1. До истечения TTL сохранить UUID запуска и вызова, состояние, счётчики и строки. Проверить `consumed=true`, `mode=live`, `status=completed`, `kind=classify`, `state=closed`, `used_calls=1`, `reserved_calls=0`, `usage_unknown=false`, отсутствие ошибок, сумму входа и выхода, выход ≤ 3 600 и назначения из протокола. В кабинете дождаться окончательного списания, сверить конкретный ключ и разницу расхода в кредитах. При потере ответа дождаться восстановления по lease, следовать разделу 8 [архитектуры](architecture.md). Не менять БД, проект Compose или том для повторной отправки. Удаление тома уничтожает отметку использованного допуска.
+3. При любом исходе, включая обрыв терминала, не повторять платную команду. Выполнить только две команды чтения ниже. До истечения TTL сохранить UUID запуска и вызова, состояние, счётчики и строки. Проверить `consumed=true`, `mode=live`, `status=completed`, `kind=classify`, `state=closed`, `used_calls=1`, `reserved_calls=0`, `usage_unknown=false`, отсутствие ошибок, сумму входа и выхода, выход ≤ 3 600 и назначения из протокола. В кабинете дождаться окончательного списания, сверить конкретный ключ и разницу расхода в кредитах. При потере ответа дождаться восстановления по lease, следовать разделу 8 [архитектуры](architecture.md). Не менять БД, проект Compose или том для повторной отправки. Удаление тома уничтожает отметку использованного допуска.
+
+```powershell
+docker compose exec -T app python -m backend.m02 --status
+docker compose exec -T app python -m backend.reconcile status
+```
 
 ## 3. Отдельно измерить время до проверенной карточки
 
