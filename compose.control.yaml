@@ -1,0 +1,5 @@
+# Local PostgreSQL access for the offline evaluator. Start only db with this override.
+services:
+  db:
+    ports:
+      - "127.0.0.1:55438:5432"
