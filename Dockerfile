@@ -14,6 +14,7 @@ COPY backend/ backend/
 COPY taxonomy/ taxonomy/
 COPY prompts/ prompts/
 COPY samples/demo/ samples/demo/
+COPY evaluation/data/m02.csv evaluation/data/
 COPY --from=ui /ui/dist/ frontend/dist/
 USER 10001
 EXPOSE 8000

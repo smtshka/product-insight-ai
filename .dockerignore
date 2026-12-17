@@ -9,6 +9,9 @@
 !prompts/**
 !samples/
 !samples/**
+!evaluation/
+!evaluation/data/
+!evaluation/data/m02.csv
 **/.env*
 **/__pycache__/
 **/.pytest_cache/

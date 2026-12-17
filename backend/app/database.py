@@ -1,14 +1,24 @@
 import os
+from contextlib import nullcontext
 
 from alembic.config import Config
 from alembic.script import ScriptDirectory
 from sqlalchemy import URL, create_engine, text
-from sqlalchemy.engine import Engine
+from sqlalchemy.engine import Connection, Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from .catalog import ROOT, Taxonomy
 
 HEAD = ScriptDirectory.from_config(Config(str(ROOT / "backend" / "alembic.ini"))).get_current_head()
+
+
+def transaction(bind):
+    """Join the operator's short admission transaction or open a standalone one."""
+    if isinstance(bind, Connection):
+        if not bind.in_transaction():
+            raise RuntimeError("transaction_required")
+        return nullcontext(bind)
+    return bind.begin()
 
 
 def make_engine() -> Engine:

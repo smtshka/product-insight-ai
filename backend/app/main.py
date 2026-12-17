@@ -42,7 +42,7 @@ def delete_expired(engine, provider=None):
 
 
 def create_app(engine: Engine | None = None, *, workers: bool = True, provider: Mozg | None = None) -> FastAPI:
-    if os.getenv("APP_MODE", "demo") != "demo":
+    if os.getenv("APP_MODE", "demo") != "demo" or (provider is not None and type(provider) is not Mozg):
         raise RuntimeError("configuration_unavailable")
 
     @asynccontextmanager

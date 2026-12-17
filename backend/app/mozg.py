@@ -34,6 +34,9 @@ class Dataset:
     sheet: str | None = None
 
 
+M02 = Dataset("m02.smoke", "fc1dc718795e4e99a6b07da0c9a1c8219a53fc1d51230e33f1a477a3c8de126b", "text", ",")
+
+
 @dataclass
 class Outcome:
     usage: tuple[int, int] | None
@@ -155,11 +158,10 @@ def http_failure(exc):
     return Outcome(usage, error, retry_after=retry_seconds(exc.response.headers.get("retry-after")))
 
 
-class Mozg:
-    def __init__(self, *, transport: httpx.MockTransport, datasets: tuple[Dataset, ...],
+class _ChatCompletions:
+    def __init__(self, *, transport: httpx.BaseTransport, datasets: tuple[Dataset, ...],
                  limits: CallLimits | None = None, parallelism: int = 2):
-        # Stage 6A has no network-enabled factory. No switch from HTTP or environment.
-        if not isinstance(transport, httpx.MockTransport) or parallelism not in (1, 2):
+        if parallelism not in (1, 2):
             raise ValueError("configuration_unavailable")
         self.transport = transport
         self.datasets = datasets
@@ -223,3 +225,12 @@ class Mozg:
         except Exception:
             # Never include transport exception text, headers or a raw response in diagnostics.
             return Outcome(None, "transport_error")
+
+
+class Mozg(_ChatCompletions):
+    """Only mock providers may be injected into the HTTP application."""
+
+    def __init__(self, *, transport: httpx.MockTransport, **options):
+        if not isinstance(transport, httpx.MockTransport):
+            raise ValueError("configuration_unavailable")
+        super().__init__(transport=transport, **options)

@@ -145,6 +145,8 @@ def manifest(base=BASE):
     for path in ("taxonomy/transfers.v1.json", "samples/demo/transfers.v1.json", "prompts/classify.v1.txt",
                  "prompts/repair.v1.txt", "backend/app/imports.py", "backend/app/classification.py",
                  "backend/app/mozg.py", "backend/app/worker.py", "backend/app/budget.py",
+                 "backend/app/database.py", "backend/app/main.py", "backend/app/runs.py",
+                 "backend/m02.py", "backend/migrations/versions/0008_m02.py",
                  "evaluation/corpus.py", "evaluation/metrics.py", "evaluation/experiment.py",
                  "evaluation/__main__.py", "backend/app/demo.py", "backend/app/queue_state.py"):
         files[path] = digest((ROOT / path).read_bytes())

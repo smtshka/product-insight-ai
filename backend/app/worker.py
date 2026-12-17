@@ -12,6 +12,7 @@ from . import budget, demo
 from .queue_state import advance, fail_remaining, store_results
 from .catalog import VERSION, read_taxonomy
 from .classification import BatchResult, validate_batch
+from .database import transaction
 
 log = logging.getLogger(__name__)
 
@@ -23,9 +24,9 @@ class Claim:
     rows: tuple
 
 
-def claim(engine, provider=None):
+def claim(engine, provider=None, *, only_run=None):
     mode = "live" if provider else "demo"
-    with engine.begin() as conn:
+    with transaction(engine) as conn:
         # Keep the capacity check and assignment atomic even with concurrent pollers.
         # Scope the mutex to the physical queue. Test schemas share one database.
         if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(31002, 'runs'::regclass::oid::int)")):
@@ -39,12 +40,13 @@ def claim(engine, provider=None):
         run = conn.execute(text("""
             SELECT a.* FROM runs a JOIN sessions s ON s.id=a.session_id
             WHERE a.mode=:mode AND a.status IN ('queued','running') AND s.expires_at>clock_timestamp()
+              AND (CAST(:only_run AS uuid) IS NULL OR a.id=:only_run)
               AND NOT EXISTS (SELECT FROM reviews WHERE run_id=a.id AND status='processing')
               AND EXISTS (SELECT FROM reviews WHERE run_id=a.id AND status='pending'
                           AND next_attempt_at<=clock_timestamp())
             ORDER BY a.last_claim_at NULLS FIRST,a.created_at,a.id
             LIMIT 1 FOR UPDATE OF a SKIP LOCKED
-        """), {"mode": mode}).one_or_none()
+        """), {"mode": mode, "only_run": only_run}).one_or_none()
         if not run:
             return None
         if provider:

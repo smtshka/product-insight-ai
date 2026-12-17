@@ -9,6 +9,7 @@ from sqlalchemy import text
 
 from . import demo, mozg, sessions
 from .catalog import Taxonomy, read_taxonomy
+from .database import transaction
 from .errors import ApiError
 
 router = APIRouter(prefix="/api/v1/runs")
@@ -21,7 +22,7 @@ def receipt(row):
 
 
 def create_run(engine, owner, proof, result, provider=None, dataset=None):
-    with engine.begin() as conn:
+    with transaction(engine) as conn:
         # Serialize only the short admission transaction, never file parsing or classification.
         conn.execute(text("SELECT pg_advisory_xact_lock(31001)"))
         sessions.check_session(conn, owner)

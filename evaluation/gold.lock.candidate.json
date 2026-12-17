@@ -1,0 +1,45 @@
+{
+  "status": "pending_owner_approval",
+  "previous_lock_sha256": "def2d38e99546b6d0441e7be64fecb5d427b8bb4d720f63ee66ae8d2f0734e6f",
+  "previous_bundle_sha256": "274200e0527b046fa2c201bd9fa0a57c51d6d19aa4267678156bcc256966bfc4",
+  "files": {
+    "data/tuning.csv": "7abd7233792f1671ab9bf731c493ac3b8bfc968ec53316b1055006a78419e086",
+    "gold/tuning.json": "f5cd2943bc5b16622a7f6d86eea66dd088cb0aaa4de9d3697b25e582d6438c90",
+    "data/control.csv": "bcddaad13f57e5a8141edc52ecc3ec6c2e7ab3d2077d7c0f53f79bf5784b40bf",
+    "gold/control.json": "0476a1e5ff5d76b6475396aac670b2142440e6a5bb3a26da9d0354c6fa58624a",
+    "data/m02.csv": "fc1dc718795e4e99a6b07da0c9a1c8219a53fc1d51230e33f1a477a3c8de126b",
+    "taxonomy/transfers.v1.json": "4ad95b3a1ddcbf2edcd4fb678fab983a831217f7c23e4316080c6355b1952805",
+    "samples/demo/transfers.v1.json": "e79e19b326ae8b4d941eae8bbeabc81eef8aef56d35e8327606ff8c8d32e1ab2",
+    "prompts/classify.v1.txt": "7fe731cb81770c39f7d97a99e8368daa1c4b6961927c12d337fd3490b857e66b",
+    "prompts/repair.v1.txt": "afe67023c487b4377a25dca01a43308f0e70b8a489e0660ed545798b5d8dcd18",
+    "backend/app/imports.py": "29913fa594677bf0171c801309e2d0191ee70dfa657387bfddc18427414e8a9a",
+    "backend/app/classification.py": "81ea27e2103b9e5561effd926fd0e3f8d4b34aa7fb43b74693b4c35c056ad367",
+    "backend/app/mozg.py": "db50983a5b925f7a0caa2eba68a9c91db0147766f421a974c988edadeeb46eaf",
+    "backend/app/worker.py": "60d094c7a9ed3d44351468fce31cb76328d8fe7ace1814edf77c4dd5d2642046",
+    "backend/app/budget.py": "5326b90495dcbbb320425742471a742623c616a249455691067de454a34d9926",
+    "backend/app/database.py": "e93b75ac55399e97027c7631c252ff53f0d525f5f5bd280e6e15d40202d1d0ef",
+    "backend/app/main.py": "dc4e5dfad0ab098bc6343a21ed1aab0f69e24ae3eeafed33e13a0d3f956c04bd",
+    "backend/app/runs.py": "fb9ce5054a9c336cde1bac3760d41ad2cdbb974cd468c12981ca66b677d8a9c3",
+    "backend/m02.py": "be32c60b6667dcba0f7abe3deaabab0c1f5f9dc473e767dac4329500b51e5322",
+    "backend/migrations/versions/0008_m02.py": "b18bf5ee79f208f02bc501d0837b7163661bfaa9cdfd167bea4c590bf3fb2ee4",
+    "evaluation/corpus.py": "37c0ca107cf98e487e586b86be531e76f7f95e00b46d8f19ff712ede48008d05",
+    "evaluation/metrics.py": "35fa1ba7e6a5f81c0263f549978b07892b95bd89096334d55334d410deddd5bc",
+    "evaluation/experiment.py": "8acff912bc518d6c22d265ef68c5c49456683df3a6662164654ed78add63299e",
+    "evaluation/__main__.py": "b9bfdbe4c551ecd95a1852c43f87ae4d1fe99eeae6c6ac89b60209c73a59665b",
+    "backend/app/demo.py": "b88c4ed439958e01506bbf77eed245140690ac6643e54c30ef50b7ccdcb1284a",
+    "backend/app/queue_state.py": "efc90c558bdde2ff80d00c0d136c47ddf64b65ce2fc15a0f18216ec36a122db7",
+    "json_schema": "3df38cf86c6041e080d6d7dd446081dc87c398dbdd3a6af03aa196fb4381419a"
+  },
+  "datasets": {
+    "data/tuning.csv": {
+      "split": "tuning"
+    },
+    "data/control.csv": {
+      "split": "control"
+    },
+    "data/m02.csv": {
+      "split": "smoke"
+    }
+  },
+  "sha256": "f47693a74f7941f2ac98eb9788e2e8ee6bffb3ce122fe8c9a112bdd7bbcf3339"
+}

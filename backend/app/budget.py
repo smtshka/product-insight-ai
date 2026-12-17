@@ -7,7 +7,8 @@ from datetime import timedelta
 from psycopg.types.json import Jsonb
 from sqlalchemy import text
 
-from .mozg import MODEL, REPAIR_CODES, Outcome
+from .database import transaction
+from .mozg import M02, MODEL, REPAIR_CODES, Outcome
 from .queue_state import advance, fail_remaining, store_results
 
 RUN_THRESHOLD = 500_000
@@ -59,18 +60,23 @@ def reservation_day(conn):
     return conn.scalar(text("SELECT (clock_timestamp() AT TIME ZONE 'UTC')::date"))
 
 
+def open_day(conn):
+    day = reservation_day(conn)
+    conn.execute(text("INSERT INTO daily_usage(day_utc) VALUES (:day) ON CONFLICT DO NOTHING"), {"day": day})
+    return conn.execute(text("SELECT * FROM daily_usage WHERE day_utc=:day FOR UPDATE"), {"day": day}).one()
+
+
 def lock_run(conn, run_id, *, opening=False):
     # All writers serialize first on the persistent hold. A call's day never changes.
     hold = conn.execute(text("SELECT * FROM usage_hold FOR UPDATE")).one()
     args = dict(run=run_id)
     day = conn.scalar(text("SELECT budget_day FROM calls WHERE run_id=:run AND state='reserved'"), args)
+    daily = None
     if opening:
         if day is not None:
             return None
-        day = reservation_day(conn)
-        conn.execute(text("INSERT INTO daily_usage(day_utc) VALUES (:day) ON CONFLICT DO NOTHING"), {"day": day})
-    daily = None
-    if day is not None:
+        daily = open_day(conn)
+    elif day is not None:
         daily = conn.execute(text("SELECT * FROM daily_usage WHERE day_utc=:day FOR UPDATE"), {"day": day}).one()
     run = conn.execute(text("""
         SELECT * FROM runs WHERE id=:run AND mode='live' AND status IN ('queued','running') FOR UPDATE
@@ -117,7 +123,7 @@ def stop_run(conn, ctx, reason):
 
 
 def reserve(engine, batch, provider):
-    with engine.begin() as conn:
+    with transaction(engine) as conn:
         ctx = lock(conn, batch, opening=True)
         if not ctx or not ctx.valid:
             return False
@@ -157,7 +163,7 @@ def reserve(engine, batch, provider):
 
 def dispatch(engine, batch, provider):
     # Persist the uncertainty boundary BEFORE invoking the SDK, even on a process crash.
-    with engine.begin() as conn:
+    with transaction(engine) as conn:
         ctx = lock(conn, batch)
         if not ctx or ctx.call.sent_or_possible:
             return False
@@ -263,6 +269,9 @@ def finish(engine, batch, outcome):
             stop_run(conn, ctx, "usage_unknown")
         elif outcome.error in ("configuration_unavailable", "model_mismatch"):
             stop_run(conn, ctx, "configuration_unavailable")
+        elif remaining and ctx.run.dataset_version == M02.version:
+            # One shot, including on 429, truncation or a malformed partial batch.
+            stop_run(conn, ctx, outcome.error or "invalid_output")
         elif remaining:
             retry_rows(conn, ctx, outcome, remaining)
         else:
