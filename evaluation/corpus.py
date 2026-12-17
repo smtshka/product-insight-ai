@@ -19,7 +19,7 @@ BASE = Path(__file__).parent
 KEYS = tuple(k for k, *_ in read_taxonomy().entries())
 PLAN = {
     "tuning": dict(single=14, multiple=4, ambiguous=3, no_complaint=3, outside_taxonomy=4, duplicate=2),
-    "control": dict(single=30, multiple=20, ambiguous=10, no_complaint=10, outside_taxonomy=10, duplicate=10),
+    "control": dict(single=31, multiple=19, ambiguous=10, no_complaint=10, outside_taxonomy=10, duplicate=10),
 }
 
 

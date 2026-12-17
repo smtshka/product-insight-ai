@@ -8,6 +8,8 @@ from uuid import UUID
 import pytest
 
 from backend.app import worker
+from backend.app.catalog import read_taxonomy
+from backend.app.classification import ReviewResult, validate_row
 from backend.tests.test_runs import start
 from backend.tests.test_sessions import scenario
 
@@ -24,6 +26,29 @@ def test_corpus_and_sheet():
     assert (BASE / "review.html").read_text(encoding="utf-8") == render(splits)
     for name, n in (("tuning", 28), ("control", 80)):
         assert sum(not row["label"].duplicate_of for row in splits[name].values()) == n
+
+
+@pytest.mark.parametrize("split,uid,count,reason", [
+    ("tuning", "T021", 1, "outside_taxonomy"),
+    ("control", "C034", 2, "outside_taxonomy"),
+    ("control", "C018", 1, "ambiguous"),
+])
+def test_mixed_gold_contract(split, uid, count, reason):
+    # Construct a schema fixture from the annotation. No classification takes place.
+    i, row = next((i, r) for i, r in load_split(split).items() if r["label"].id == uid)
+    label = row["label"]
+    assert len(label.evidence) == count and label.reason == reason
+    problems = []
+    for key, quotes in label.evidence.items():
+        category, subcategory, entity = key.split("/")
+        problems.append(dict(category=category, subcategory=subcategory, entity=entity, quote=quotes[0]))
+    result = ReviewResult.model_validate(dict(row_id=i, problems=problems, reason=reason))
+    validate_row(result, row["text"], {key for key, *_ in read_taxonomy().entries()})
+    record = dict(status="succeeded", manual=False, validated_output=result.model_dump())
+    assert evaluate({i: row}, {i: record})[0]["all_rows"]["exact"]["n"] == 1
+    record["validated_output"]["reason"] = None
+    scope = evaluate({i: row}, {i: record})[0]["all_rows"]
+    assert scope["exact_set"]["n"] == 1 and scope["exact"]["n"] == 0
 
 
 def test_reject_variation_and_family():
