@@ -1,0 +1,49 @@
+{
+  "status": "pending_owner_approval",
+  "previous_lock_sha256": "2f663d73327fe10504431d6dc5c8d3c909cc9fa30dc235ab7b7e9814efe4f7b1",
+  "previous_bundle_sha256": "f47693a74f7941f2ac98eb9788e2e8ee6bffb3ce122fe8c9a112bdd7bbcf3339",
+  "files": {
+    "data/tuning.csv": "7abd7233792f1671ab9bf731c493ac3b8bfc968ec53316b1055006a78419e086",
+    "gold/tuning.json": "f5cd2943bc5b16622a7f6d86eea66dd088cb0aaa4de9d3697b25e582d6438c90",
+    "data/control.csv": "bcddaad13f57e5a8141edc52ecc3ec6c2e7ab3d2077d7c0f53f79bf5784b40bf",
+    "gold/control.json": "0476a1e5ff5d76b6475396aac670b2142440e6a5bb3a26da9d0354c6fa58624a",
+    "data/m02.csv": "fc1dc718795e4e99a6b07da0c9a1c8219a53fc1d51230e33f1a477a3c8de126b",
+    "taxonomy/transfers.v1.json": "4ad95b3a1ddcbf2edcd4fb678fab983a831217f7c23e4316080c6355b1952805",
+    "samples/demo/transfers.v1.json": "e79e19b326ae8b4d941eae8bbeabc81eef8aef56d35e8327606ff8c8d32e1ab2",
+    "prompts/classify.v1.txt": "7fe731cb81770c39f7d97a99e8368daa1c4b6961927c12d337fd3490b857e66b",
+    "prompts/repair.v1.txt": "afe67023c487b4377a25dca01a43308f0e70b8a489e0660ed545798b5d8dcd18",
+    "backend/app/imports.py": "29913fa594677bf0171c801309e2d0191ee70dfa657387bfddc18427414e8a9a",
+    "backend/app/classification.py": "81ea27e2103b9e5561effd926fd0e3f8d4b34aa7fb43b74693b4c35c056ad367",
+    "backend/app/mozg.py": "e7382ed9cea8bfa5add2b14b12631d8b1c27e1d63253405b22659cc2ce717725",
+    "backend/app/worker.py": "d35090a8f9d65fa3065dade74df16c690e0e502d3ce9a5c100bd22241f2e615f",
+    "backend/app/budget.py": "7732321806eab133cff48fb3a7e6b428e80dba55277e2967ef906b2ac94aeda6",
+    "backend/app/database.py": "e93b75ac55399e97027c7631c252ff53f0d525f5f5bd280e6e15d40202d1d0ef",
+    "backend/app/main.py": "dc4e5dfad0ab098bc6343a21ed1aab0f69e24ae3eeafed33e13a0d3f956c04bd",
+    "backend/app/runs.py": "fb9ce5054a9c336cde1bac3760d41ad2cdbb974cd468c12981ca66b677d8a9c3",
+    "backend/m02.py": "be32c60b6667dcba0f7abe3deaabab0c1f5f9dc473e767dac4329500b51e5322",
+    "backend/migrations/versions/0008_m02.py": "b18bf5ee79f208f02bc501d0837b7163661bfaa9cdfd167bea4c590bf3fb2ee4",
+    "backend/reconcile.py": "d42663b29c673b2a99a097e848558c56d9f3076c31471b661c1ddf34e1af3d2e",
+    "backend/migrations/versions/0009_control.py": "b9f54dc5030d86a7dac815c985505e67e7a8500358916c11fc740ba888da0f5b",
+    "evaluation/control.py": "069f72364ae4d6b58b9d92151ff4971a53ae2068af2446939b4ff4134031cd6d",
+    "compose.control.yaml": "14aef7d9e0e1fad734a057e8d058013413430828faec6968601c0109dc083c83",
+    "evaluation/corpus.py": "d3075c187aa69d6e22b725c651c9f18e171a01e617dc03a8cdcc9615856f6d0c",
+    "evaluation/metrics.py": "35fa1ba7e6a5f81c0263f549978b07892b95bd89096334d55334d410deddd5bc",
+    "evaluation/experiment.py": "8acff912bc518d6c22d265ef68c5c49456683df3a6662164654ed78add63299e",
+    "evaluation/__main__.py": "b9bfdbe4c551ecd95a1852c43f87ae4d1fe99eeae6c6ac89b60209c73a59665b",
+    "backend/app/demo.py": "b88c4ed439958e01506bbf77eed245140690ac6643e54c30ef50b7ccdcb1284a",
+    "backend/app/queue_state.py": "efc90c558bdde2ff80d00c0d136c47ddf64b65ce2fc15a0f18216ec36a122db7",
+    "json_schema": "3df38cf86c6041e080d6d7dd446081dc87c398dbdd3a6af03aa196fb4381419a"
+  },
+  "datasets": {
+    "data/tuning.csv": {
+      "split": "tuning"
+    },
+    "data/control.csv": {
+      "split": "control"
+    },
+    "data/m02.csv": {
+      "split": "smoke"
+    }
+  },
+  "sha256": "daf946042d466bac1ddf34feb5d18e852e867cc4682542f5e98a9c6b8ce8b5d5"
+}

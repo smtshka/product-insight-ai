@@ -147,6 +147,8 @@ def manifest(base=BASE):
                  "backend/app/mozg.py", "backend/app/worker.py", "backend/app/budget.py",
                  "backend/app/database.py", "backend/app/main.py", "backend/app/runs.py",
                  "backend/m02.py", "backend/migrations/versions/0008_m02.py",
+                 "backend/reconcile.py", "backend/migrations/versions/0009_control.py",
+                 "evaluation/control.py", "compose.control.yaml",
                  "evaluation/corpus.py", "evaluation/metrics.py", "evaluation/experiment.py",
                  "evaluation/__main__.py", "backend/app/demo.py", "backend/app/queue_state.py"):
         files[path] = digest((ROOT / path).read_bytes())

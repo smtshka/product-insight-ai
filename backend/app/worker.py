@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from uuid import UUID, uuid4
 
 from sqlalchemy import text
+from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from . import budget, demo
@@ -13,6 +14,7 @@ from .queue_state import advance, fail_remaining, store_results
 from .catalog import VERSION, read_taxonomy
 from .classification import BatchResult, validate_batch
 from .database import transaction
+from .imports import MAX_CHARS
 
 log = logging.getLogger(__name__)
 
@@ -26,17 +28,38 @@ class Claim:
 
 def claim(engine, provider=None, *, only_run=None):
     mode = "live" if provider else "demo"
+    # Reclaim before taking the queue mutex. Nested operator transactions
+    # already own the usage locks and must not start a second transaction.
+    if isinstance(engine, Engine):
+        with engine.connect() as conn:
+            stale = conn.scalar(text("""
+                SELECT EXISTS (SELECT FROM reviews WHERE status='processing'
+                               AND lease_until<=clock_timestamp())
+            """))
+        if stale:
+            recover(engine, provider, expired_only=True)
     with transaction(engine) as conn:
         # Keep the capacity check and assignment atomic even with concurrent pollers.
         # Scope the mutex to the physical queue. Test schemas share one database.
         if not conn.scalar(text("SELECT pg_try_advisory_xact_lock(31002, 'runs'::regclass::oid::int)")):
             return None
-        if conn.scalar(text("SELECT count(DISTINCT claim_id) FROM reviews WHERE status='processing'")) >= 2:
+        if conn.scalar(text("""
+            SELECT count(DISTINCT claim_id) FROM reviews
+            WHERE status='processing' AND lease_until>clock_timestamp()
+        """)) >= 2:
             return None
-        if provider and conn.scalar(text("""
-            SELECT retry_at>clock_timestamp() AND unresolved=0 AND NOT review_required AND NOT payment_required FROM usage_hold
-        """)):
-            return None
+        blocked = None
+        if provider:
+            hold = conn.execute(text("""
+                SELECT retry_at>clock_timestamp() AS cooling, unresolved, review_required, payment_required
+                FROM usage_hold FOR UPDATE
+            """)).one()
+            if hold.payment_required:
+                blocked = "payment_required"
+            elif hold.unresolved or hold.review_required:
+                blocked = "usage_unknown"
+            elif hold.cooling:
+                return None
         run = conn.execute(text("""
             SELECT a.* FROM runs a JOIN sessions s ON s.id=a.session_id
             WHERE a.mode=:mode AND a.status IN ('queued','running') AND s.expires_at>clock_timestamp()
@@ -48,6 +71,9 @@ def claim(engine, provider=None, *, only_run=None):
             LIMIT 1 FOR UPDATE OF a SKIP LOCKED
         """), {"mode": mode, "only_run": only_run}).one_or_none()
         if not run:
+            return None
+        if blocked:
+            fail_remaining(conn, run.id, blocked)
             return None
         if provider:
             if not provider.matches(run):
@@ -65,7 +91,11 @@ def claim(engine, provider=None, *, only_run=None):
         size = 0
         rows = []
         cap = 5
+        oversized = []
         for row in candidates:
+            if len(row.original_text) > MAX_CHARS:
+                oversized.append(row.id)
+                continue
             cap = min(cap, 1 if row.repair_code else row.batch_cap)
             if len(rows) >= cap or (rows and row.budget_waits != rows[0].budget_waits):
                 break
@@ -73,6 +103,13 @@ def claim(engine, provider=None, *, only_run=None):
             if size > 4000:
                 break
             rows.append(row)
+        if oversized:
+            conn.execute(text("""
+                UPDATE reviews SET status='failed',error_type='input_too_large',
+                    wait_reason=NULL,finished_at=clock_timestamp() WHERE id=ANY(:ids)
+            """), {"ids": oversized})
+            if not rows:
+                advance(conn, run.id, "input_too_large")
         if not rows:
             return None
         batch = Claim(run.id, uuid4(), tuple(rows))
@@ -84,8 +121,9 @@ def claim(engine, provider=None, *, only_run=None):
         """), {"claim": batch.claim_id, "increment": 0 if provider else 1, "ids": [r.id for r in rows]})
         conn.execute(text("""
             UPDATE runs SET status='running',revision=revision+1,started_at=coalesce(started_at,now()),
+                            stop_reason=CASE WHEN :oversized THEN 'input_too_large' ELSE stop_reason END,
                             last_claim_at=clock_timestamp() WHERE id=:run
-        """), {"run": run.id})
+        """), {"run": run.id, "oversized": bool(oversized)})
         return batch
 
 
@@ -96,7 +134,7 @@ def evaluate(batch):
     return validate_batch(output.model_dump_json(), inputs, read_taxonomy())
 
 
-def finish(engine, batch, output):
+def finish(engine, batch, output, *, error="invalid_output"):
     params = {"run": batch.run_id, "claim": batch.claim_id}
     with engine.begin() as conn:
         run = conn.execute(text("""
@@ -117,24 +155,24 @@ def finish(engine, batch, output):
             fail_remaining(conn, batch.run_id, "session_expired")
             return False
 
+        if output is not None and sorted(r.row_id for r in output.items) != sorted(r.source_row for r in batch.rows):
+            output, error = None, "invalid_ids"
         if output is None:
             conn.execute(text("""
-                UPDATE reviews SET status='failed',error_type='invalid_output',
+                UPDATE reviews SET status='failed',error_type=:error,
                     finished_at=clock_timestamp(),lease_until=NULL,claim_id=NULL
                 WHERE run_id=:run AND claim_id=:claim
-            """), params)
-            advance(conn, batch.run_id, "invalid_output")
+            """), dict(params, error=error))
+            advance(conn, batch.run_id, error)
             return True
 
-        if sorted(r.row_id for r in output.items) != sorted(r.source_row for r in batch.rows):
-            raise ValueError("invalid_ids")
         store_results(conn, batch, output.items, "demo")
         advance(conn, batch.run_id)
         return True
 
 
-def recover(engine, provider=None):
-    budget.recover(engine, provider)
+def recover(engine, provider=None, *, expired_only=False):
+    budget.recover(engine, provider, expired_only=expired_only)
     with engine.begin() as conn:
         runs = conn.execute(text("""
             SELECT a.id,s.expires_at<=clock_timestamp() AS expired
@@ -173,8 +211,8 @@ def process_one(engine, provider=None):
         return budget.finish(engine, batch, provider.generate(batch, payload))
     try:
         result = evaluate(batch)
-    except (ValueError, OSError):
-        result = None
+    except (ValueError, OSError) as exc:
+        return finish(engine, batch, None, error="invalid_ids" if str(exc) == "invalid_ids" else "invalid_output")
     return finish(engine, batch, result)
 
 

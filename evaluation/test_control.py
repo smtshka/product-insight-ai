@@ -10,26 +10,32 @@ from sqlalchemy import text
 from backend.tests.test_live import ZERO, response
 from backend.tests.test_sessions import scenario
 from . import control
-from .corpus import load_split, read_json
+from .corpus import freeze, load_split, read_json, write_json
 from .experiment import score
 
 pytestmark = pytest.mark.skipif(os.getenv("RUN_DB_TESTS") != "1", reason="requires dedicated PostgreSQL")
 
 
 @pytest.fixture
-def prepared(monkeypatch):
+def prepared(monkeypatch, tmp_path):
     monkeypatch.delenv("MOZG_API_KEY", raising=False)
     monkeypatch.setenv("LLM_CALLS_PER_RUN", "120")
     monkeypatch.setenv("LLM_CALLS_PER_DAY", "480")
     prepared = control.plan()
+    # Test-only lock, outside the operator's paths. Never replace the approved lock.
+    decisions = read_json(control.LOCK)["approved"]["decisions"]
+    lock = freeze(dict(sha256=prepared[0]["sha256"], decisions=decisions), True)
+    monkeypatch.setattr(control, "CONTROL_LOCK", tmp_path / "fixture.lock.json")
+    write_json(control.CONTROL_LOCK, lock)
     monkeypatch.setattr(control, "plan", lambda: prepared)
     monkeypatch.setattr(control.m02, "read_key", lambda: "synthetic-only")
-    return prepared
+    return (lock, *prepared[1:])
 
 
 @pytest.mark.parametrize("event,expected_calls,processed", [
     ("normal", 16, 80), ("repair", 17, 80), ("cap", 20, 75),
     ("lost", 2, 5), ("payment", 2, 5), ("rate", 2, 5), ("lower", 2, 10),
+    ("expired", 2, 5),
 ])
 def test_control_rehearsal(scenario, prepared, event, expected_calls, processed,
                            monkeypatch, tmp_path):
@@ -44,6 +50,9 @@ def test_control_rehearsal(scenario, prepared, event, expected_calls, processed,
         requests.append((body, data))
         i = len(requests)
         if i == 2:
+            if event == "expired":
+                with control.make_engine().begin() as conn:
+                    conn.execute(text("UPDATE reviews SET lease_until=now() WHERE status='processing'"))
             if event == "lost":
                 raise httpx.ReadTimeout("synthetic")
             if event in ("payment", "rate"):
@@ -56,13 +65,21 @@ def test_control_rehearsal(scenario, prepared, event, expected_calls, processed,
             return response("invalid")
         return response(rows)
 
+    class TrackedTransport(httpx.MockTransport):
+        closes = 0
+
+        def close(self):
+            self.closes += 1
+
     async def case(a, b, db):
+        transport = TrackedTransport(handler)
         monkeypatch.setattr(control, "make_engine", lambda: db)
-        monkeypatch.setattr(control.m02, "operator_transport", lambda: httpx.MockTransport(handler))
+        monkeypatch.setattr(control.m02, "operator_transport", lambda: transport)
         if event == "lower":
             monkeypatch.setenv("LLM_CALLS_PER_RUN", "2")
         assert control.main(["--status"]) == 0 and not requests
         assert control.main([control.APPROVE, "--out", str(out)]) == (0 if processed == 80 else 2)
+        assert transport.closes == 1
         assert "MOZG_API_KEY" not in os.environ
         snapshot = read_json(out)
         assert "metrics" not in snapshot and len(snapshot["records"]) == 80
@@ -85,6 +102,9 @@ def test_control_rehearsal(scenario, prepared, event, expected_calls, processed,
             assert snapshot["usage"]["total_tokens"] is None
             assert snapshot["meta"]["stop_reason"] == "usage_unknown"
             assert control.status(db)["review_required"]
+        if event == "expired":
+            assert snapshot["usage"]["total_tokens"] == 2*1029
+            assert snapshot["meta"]["stop_reason"] == "lease_expired"
         if event in ("lower", "cap"):
             assert snapshot["meta"]["stop_reason"] == "run_budget"
         if event == "normal" or event == "lost":
@@ -101,6 +121,13 @@ def test_control_rehearsal(scenario, prepared, event, expected_calls, processed,
         assert control.main(["--recover", "--out", str(tmp_path / "saved.json")]) in (0, 2)
         assert read_json(tmp_path / "saved.json") == snapshot
     scenario(case)
+
+
+def test_missing_lock_refused_before_key(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(control, "CONTROL_LOCK", tmp_path / "absent")
+    monkeypatch.setattr(control.m02, "read_key", lambda: pytest.fail("unexpected key prompt"))
+    assert control.main([control.APPROVE, "--out", str(tmp_path / "x")]) == 1
+    assert "control_lock_required" in capsys.readouterr().err
 
 
 def test_control_blocked_without_approval_or_free_day(scenario, prepared, monkeypatch, tmp_path):

@@ -106,11 +106,12 @@ def test_b05_renew_then_expire(scenario):
         assert budget.dispatch(db, batch, provider)
         expire(db)
         assert not budget.finish(db, batch, Outcome((12, 8)))
-        assert counters(db) == [(0, 1, 0, 0)]
+        assert counters(db) == [(1, 0, 20, 0)]
         race(lambda _: worker.recover(db, provider), [1, 2])
-        assert counters(db) == [(1, 0, 0, 1)]
+        assert counters(db) == [(1, 0, 20, 0)]
         assert not budget.finish(db, batch, Outcome((12, 8)))
-        assert reconcile.status(db)["unresolved"] == 1
+        assert reconcile.status(db)["unresolved"] == 0
+        assert query(db, "SELECT DISTINCT status,error_type FROM reviews") == [("failed", "lease_expired")]
     scenario(case, provider)
 
 
@@ -133,7 +134,7 @@ def test_b06_crash_cleanup_and_owner_release(scenario):
             reconcile.release(db, Decimal(5), approved=True)
         with pytest.raises(reconcile.Refused, match="provider_check_required"):
             reconcile.resolve(db, call_id, Decimal(1), 1029)
-        with pytest.raises(reconcile.Refused, match="unknown_claim"):
+        with pytest.raises(reconcile.Refused, match="call_not_reconcilable"):
             reconcile.resolve(db, uuid4(), Decimal(1), 1029, checked=True)
         results = race(lambda _: reconcile.resolve(db, call_id, Decimal(1), 1029, checked=True), [1, 2])
         assert sorted(results) == ["already_resolved", "resolved"]

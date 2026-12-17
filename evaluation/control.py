@@ -23,11 +23,12 @@ from backend.app.imports import Options, preview
 from backend.app.mozg import Dataset, REPAIR_CODES, _ChatCompletions
 from backend.app.queue_state import fail_remaining
 
-from .corpus import BASE, digest, load_split, read_json, verify, write_json
+from .corpus import BASE, check, digest, load_split, manifest, read_json, verify, write_json
 from .experiment import capture
 
 LOCK = BASE / "gold.lock.json"
 LOCK_HASH = "2f663d73327fe10504431d6dc5c8d3c909cc9fa30dc235ab7b7e9814efe4f7b1"
+CONTROL_LOCK = BASE / "gold.7b.lock.json"
 CSV = BASE / "data/control.csv"
 PRIMARY, REPAIRS = 16, 4
 LIMIT = PRIMARY + REPAIRS
@@ -41,9 +42,13 @@ def require(condition, code):
 
 def plan():
     require(digest(LOCK.read_bytes()) == LOCK_HASH, "lock_changed")
-    lock = read_json(LOCK)
-    verify(lock)
-    dataset = Dataset("control.first_only.v1", lock["files"]["data/control.csv"], "text", ",")
+    previous = read_json(LOCK)
+    check()
+    current = manifest()
+    for path, sha in previous["files"].items():
+        if path.startswith(("data/", "gold/", "taxonomy/", "prompts/", "samples/")) or path == "json_schema":
+            require(current["files"].get(path) == sha, "protected_file_changed")
+    dataset = Dataset("control.first_only.v1", previous["files"]["data/control.csv"], "text", ",")
     data = CSV.read_bytes()
     require(digest(data) == dataset.digest, "dataset_not_allowed")
     today = datetime.now(timezone.utc).date()
@@ -58,7 +63,14 @@ def plan():
             "unexpected_batches")
     proof = Confirmation(**options.model_dump(), request_id=uuid4(), fingerprint=result["fingerprint"],
                          expected_mode="live", data_confirmed="true")
-    return lock, dataset, data, result, proof, batches
+    return current, dataset, data, result, proof, batches
+
+
+def approved_lock():
+    require(CONTROL_LOCK.is_file(), "control_lock_required")
+    lock = read_json(CONTROL_LOCK)
+    verify(lock)
+    return lock
 
 
 def status(engine):
@@ -149,7 +161,9 @@ def generate(engine, provider, run_id, day, batches):
             return
         batch, payload = call
         outcome = provider.generate(batch, payload)
-        require(budget.finish(engine, batch, outcome), "check_lease")
+        if not budget.finish(engine, batch, outcome):
+            require(status(engine)["status"] in ("failed", "partial", "completed"), "check_lease")
+            return
         if outcome.error in ("provider_error", "rate_limited", "input_too_large"):
             # Transport retries and re-batching are outside this experiment.
             stop(engine, run_id, outcome.error)
@@ -199,15 +213,18 @@ def main(args=None):
     opt = parser.parse_args(args)
     engine = None
     try:
-        lock, dataset, data, result, proof, batches = plan()
+        current, dataset, data, result, proof, batches = plan()
         if opt.plan:
             print(json.dumps(dict(rows=result["row_count"], eligible=result["eligible_count"],
                                   excluded_duplicates=result["duplicate_count"], primary=len(batches),
                                   repair_limit=REPAIRS, call_limit=LIMIT, parallelism=1,
                                   sizes=[len(b) for b in batches],
                                   characters=[sum(len(s) for _, s in b) for b in batches],
-                                  sha256=dataset.digest, operator_sha256=digest(Path(__file__).read_bytes()))))
+                                  sha256=dataset.digest, bundle_sha256=current["sha256"],
+                                  operator_sha256=digest(Path(__file__).read_bytes()))))
             return 0
+        if not opt.status:
+            lock = approved_lock()
         require(os.getenv("POSTGRES_HOST", "127.0.0.1") == "127.0.0.1", "local_database_required")
         engine = make_engine()
         state = status(engine)

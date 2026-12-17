@@ -66,9 +66,10 @@ def open_day(conn):
     return conn.execute(text("SELECT * FROM daily_usage WHERE day_utc=:day FOR UPDATE"), {"day": day}).one()
 
 
-def lock_run(conn, run_id, *, opening=False):
+def lock_run(conn, run_id, *, opening=False, hold=None):
     # All writers serialize first on the persistent hold. A call's day never changes.
-    hold = conn.execute(text("SELECT * FROM usage_hold FOR UPDATE")).one()
+    if hold is None:
+        hold = conn.execute(text("SELECT * FROM usage_hold FOR UPDATE")).one()
     args = dict(run=run_id)
     day = conn.scalar(text("SELECT budget_day FROM calls WHERE run_id=:run AND state='reserved'"), args)
     daily = None
@@ -98,8 +99,8 @@ def lock_run(conn, run_id, *, opening=False):
     return Locked(hold, daily, run, call, rows, now, expired)
 
 
-def lock(conn, batch, *, opening=False):
-    ctx = lock_run(conn, batch.run_id, opening=opening)
+def lock(conn, batch, *, opening=False, hold=None):
+    ctx = lock_run(conn, batch.run_id, opening=opening, hold=hold)
     if not ctx or (not opening and not ctx.call):
         return None
     if (not ctx.rows or len(ctx.rows) != len(batch.rows)
@@ -209,7 +210,7 @@ def close(conn, ctx, outcome):
         conn.execute(text("""
             UPDATE usage_hold SET review_required=true,unresolved=unresolved+1,reconciliation=reconciliation || :entry
         """), {"entry": Jsonb({str(ctx.call.claim_id): {"day": ctx.call.budget_day.isoformat(),
-                                                        "resolved_at": None}})})
+                                                        "run_id": str(ctx.run.id), "resolved_at": None}})})
     if outcome.error == "payment_required":
         conn.execute(text("UPDATE usage_hold SET payment_required=true"))
 
@@ -251,10 +252,42 @@ def retry_rows(conn, ctx, outcome, remaining):
     advance(conn, ctx.run.id, terminal)
 
 
+def record_late_usage(conn, batch, entry, usage):
+    """Recovery closed this claim first. Keep the original incident and credit hold."""
+    if (usage is None or entry["resolved_at"] or "late_usage" in entry
+            or entry.get("run_id") != str(batch.run_id)):
+        return
+    args = dict(day=entry["day"], run=batch.run_id, claim=batch.claim_id, tokens=sum(usage))
+    conn.execute(text("SELECT day_utc FROM daily_usage WHERE day_utc=:day FOR UPDATE"), args).one()
+    if not conn.scalar(text("SELECT id FROM runs WHERE id=:run FOR UPDATE"), args):
+        return
+    ids = conn.scalar(text("""
+        SELECT review_ids FROM calls WHERE run_id=:run AND claim_id=:claim AND state='closed'
+          AND budget_day=:day AND sent_or_possible AND usage_unknown AND error_type='lease_expired'
+        FOR UPDATE
+    """), args)
+    if not ids or sorted(ids) != sorted(r.id for r in batch.rows):
+        return
+    conn.execute(text("UPDATE runs SET confirmed_tokens=confirmed_tokens+:tokens,revision=revision+1 WHERE id=:run"), args)
+    conn.execute(text("UPDATE daily_usage SET confirmed_tokens=confirmed_tokens+:tokens WHERE day_utc=:day"), args)
+    conn.execute(text("UPDATE usage_hold SET reconciliation=reconciliation || :update"),
+                 {"update": Jsonb({str(batch.claim_id): dict(entry, late_usage=list(usage))})})
+
+
 def finish(engine, batch, outcome):
     with engine.begin() as conn:
-        ctx = lock(conn, batch)
-        if not ctx or not ctx.call.sent_or_possible or not ctx.valid:
+        hold = conn.execute(text("SELECT * FROM usage_hold FOR UPDATE")).one()
+        entry = hold.reconciliation.get(str(batch.claim_id))
+        if entry:
+            record_late_usage(conn, batch, entry, outcome.usage)
+            return False
+        ctx = lock(conn, batch, hold=hold)
+        if not ctx or not ctx.call.sent_or_possible:
+            return False
+        if not ctx.valid:
+            error = "payment_required" if outcome.error == "payment_required" else "lease_expired"
+            close(conn, ctx, Outcome(outcome.usage, error))
+            stop_run(conn, ctx, "usage_unknown" if outcome.usage is None else error)
             return False
         close(conn, ctx, outcome)
         if ctx.expired:
@@ -326,14 +359,17 @@ def recover_run(conn, ctx, provider):
         requeue_lost(conn, ctx)
 
 
-def recover(engine, provider):
+def recover(engine, provider, *, expired_only=False):
     with engine.connect() as conn:
         ids = conn.scalars(text("""
             SELECT id FROM runs WHERE mode='live' AND status IN ('queued','running')
+              AND (NOT :expired_only OR EXISTS (
+                  SELECT FROM reviews WHERE run_id=runs.id AND status='processing'
+                  AND lease_until<=clock_timestamp()))
             ORDER BY reserved_calls DESC,id
-        """)).all()
+        """), {"expired_only": expired_only}).all()
     for run_id in ids:
         with engine.begin() as conn:
             ctx = lock_run(conn, run_id)
-            if ctx:
+            if ctx and (not expired_only or not ctx.valid):
                 recover_run(conn, ctx, provider)

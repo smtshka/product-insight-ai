@@ -158,6 +158,16 @@ def http_failure(exc):
     return Outcome(usage, error, retry_after=retry_seconds(exc.response.headers.get("retry-after")))
 
 
+class _BorrowedTransport(httpx.BaseTransport):
+    """The operator owns the transport across calls. Each SDK client owns only this view."""
+
+    def __init__(self, transport):
+        self.transport = transport
+
+    def handle_request(self, request):
+        return self.transport.handle_request(request)
+
+
 class _ChatCompletions:
     def __init__(self, *, transport: httpx.BaseTransport, datasets: tuple[Dataset, ...],
                  limits: CallLimits | None = None, parallelism: int = 2):
@@ -214,7 +224,7 @@ class _ChatCompletions:
     def generate(self, batch, payload):
         try:
             with OpenAI(api_key=os.environ["MOZG_API_KEY"].strip(), base_url=BASE_URL, max_retries=0,
-                        http_client=httpx.Client(transport=self.transport, follow_redirects=False,
+                        http_client=httpx.Client(transport=_BorrowedTransport(self.transport), follow_redirects=False,
                                                  trust_env=False)) as client:
                 response = client.chat.completions.with_raw_response.create(**payload, timeout=45)
                 return decode(response.http_response.json(), batch, self.allowed)

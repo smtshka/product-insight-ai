@@ -49,28 +49,43 @@ def resolve(engine, claim_id: UUID, charged: Decimal, tokens: int | None, *, che
         hold = conn.execute(text("SELECT * FROM usage_hold FOR UPDATE")).one()
         entry = hold.reconciliation.get(key)
         if not entry:
-            raise Refused("unknown_claim")
+            raise Refused("call_not_reconcilable")
+        late = entry.get("late_usage")
+        if late is not None:
+            if tokens is not None and tokens != sum(late):
+                raise Refused("conflicting_resolution")
+            tokens = sum(late)
         if entry["resolved_at"]:
             if (entry["credits"], entry["tokens"]) != (amount, tokens):
                 raise Refused("conflicting_resolution")
             return "already_resolved"
         day = date.fromisoformat(entry["day"])
         args = dict(day=day, claim=claim_id, tokens=tokens)
-        conn.execute(text("SELECT day_utc FROM daily_usage WHERE day_utc=:day FOR UPDATE"), args).one()
+        if not hold.unresolved or not conn.scalar(text(
+                "SELECT day_utc FROM daily_usage WHERE day_utc=:day FOR UPDATE"), args):
+            raise Refused("call_not_reconcilable")
+        increment = 0 if late is not None else tokens
         # The call and run may have been deleted. Cleanup takes the same hold first.
         run_id = conn.scalar(text("SELECT run_id FROM calls WHERE claim_id=:claim"), args)
+        if not run_id and entry.get("run_id") and conn.scalar(text(
+                "SELECT id FROM runs WHERE id=:id FOR UPDATE"), {"id": UUID(entry["run_id"])}):
+            raise Refused("call_not_reconcilable")
         if run_id:
+            if entry.get("run_id", str(run_id)) != str(run_id):
+                raise Refused("call_not_reconcilable")
             args["run"] = run_id
-            conn.execute(text("SELECT id FROM runs WHERE id=:run FOR UPDATE"), args).one()
-            conn.execute(text("""
+            if not conn.scalar(text("SELECT id FROM runs WHERE id=:run FOR UPDATE"), args):
+                raise Refused("call_not_reconcilable")
+            if not conn.scalar(text("""
                 SELECT claim_id FROM calls WHERE claim_id=:claim AND state='closed'
-                  AND usage_unknown AND budget_day=:day FOR UPDATE
-            """), args).one()
-            if tokens:
+                  AND run_id=:run AND sent_or_possible AND usage_unknown AND budget_day=:day FOR UPDATE
+            """), args):
+                raise Refused("call_not_reconcilable")
+            if increment:
                 conn.execute(text("""
                     UPDATE runs SET confirmed_tokens=confirmed_tokens+:tokens,revision=revision+1 WHERE id=:run
                 """), args)
-        if tokens:
+        if increment:
             conn.execute(text("""
                 UPDATE daily_usage SET confirmed_tokens=confirmed_tokens+:tokens WHERE day_utc=:day
             """), args)
@@ -87,8 +102,8 @@ def release(engine, available: Decimal, *, approved=False):
         raise Refused("owner_approval_required")
     amount = credits(available, positive=True)
     with engine.begin() as conn:
-        conn.execute(text("SELECT pg_advisory_xact_lock(31001)"))
         hold = conn.execute(text("SELECT * FROM usage_hold FOR UPDATE")).one()
+        conn.execute(text("SELECT pg_advisory_xact_lock(31001)"))
         if hold.unresolved or any(not item["resolved_at"] for item in hold.reconciliation.values()):
             raise Refused("unresolved_usage")
         if not hold.payment_required and not hold.review_required:
