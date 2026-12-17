@@ -23,6 +23,8 @@ from .review import render
 def test_corpus_and_sheet():
     splits = check()
     assert len(splits["tuning"]) == 30 and len(splits["control"]) == 90
+    assert manifest()["datasets"]["data/m02.csv"] == {"split": "smoke"}
+    assert "smoke" not in corpus.PLAN
     assert (BASE / "review.html").read_text(encoding="utf-8") == render(splits)
     for name, n in (("tuning", 28), ("control", 80)):
         assert sum(not row["label"].duplicate_of for row in splits[name].values()) == n
@@ -31,7 +33,8 @@ def test_corpus_and_sheet():
 @pytest.mark.parametrize("split,uid,count,reason", [
     ("tuning", "T021", 1, "outside_taxonomy"),
     ("control", "C034", 2, "outside_taxonomy"),
-    ("control", "C018", 1, "ambiguous"),
+    ("control", "C017", 2, "ambiguous"),
+    ("control", "C018", 2, "ambiguous"),
 ])
 def test_mixed_gold_contract(split, uid, count, reason):
     # Construct a schema fixture from the annotation. No classification takes place.
@@ -49,6 +52,17 @@ def test_mixed_gold_contract(split, uid, count, reason):
     record["validated_output"]["reason"] = None
     scope = evaluate({i: row}, {i: record})[0]["all_rows"]
     assert scope["exact_set"]["n"] == 1 and scope["exact"]["n"] == 0
+
+
+def test_one_quote_per_key(monkeypatch):
+    gold = corpus.read_json(BASE / "gold/control.json")
+    row = next(r for r in gold["rows"] if r["id"] == "C014")
+    key = "sending/rejected/transfer"
+    assert row["evidence"] == {key: ["Каждую попытку отправки банк отклоняет"]}
+    row["evidence"][key].append("отправку отклоняют")
+    monkeypatch.setattr(corpus, "read_json", lambda path: gold)
+    with pytest.raises(ValueError, match="одна цитата на ключ C014"):
+        load_split("control")
 
 
 def test_reject_variation_and_family():
@@ -136,12 +150,25 @@ def test_manual_evidence_is_separate():
     assert report["evidence"]["literal"]["value"] == 2/3 and report["evidence"]["semantic"] is None
     audit["links"][0]["supported"] = True
     assert evaluate(rows, records, audit)[0]["evidence"]["semantic"] is None
+    assert evaluate(rows, records, audit)[0]["evidence"]["valid"] is None
     for link in audit["links"][1:]:
         link["supported"] = False
     assert evaluate(rows, records, audit)[0]["evidence"]["semantic"]["value"] == 1/3
     audit["links"][0]["quote"] = "Изменено"
     with pytest.raises(ValueError):
         evaluate(rows, records, audit)
+
+
+def test_valid_quote_needs_literal_and_support_but_not_gold_wording():
+    rows, records = example()
+    # One different literal span, one irrelevant literal span, one nonliteral span.
+    records[2]["validated_output"]["problems"][0]["quote"] = "Пример текста"
+    _, audit = evaluate(rows, records)
+    for link, supported in zip(audit["links"], [True, False, True], strict=True):
+        link["supported"] = supported
+    evidence = evaluate(rows, records, audit)[0]["evidence"]
+    assert evidence["literal"]["value"] == evidence["semantic"]["value"] == 2/3
+    assert evidence["valid"] == {"n": 1, "d": 3, "value": 1/3}
 
 
 def test_reason_and_empty_denominators():

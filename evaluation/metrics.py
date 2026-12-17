@@ -88,9 +88,12 @@ def evaluate(rows, records, judgments=None, *, snapshot_id=None):
             link["supported"] = decision["supported"]
     reviewed = [link for link in links if link["supported"] is not None]
     confirmed = sum(link["supported"] for link in reviewed)
+    valid = sum(link["literal"] and link["supported"] for link in reviewed)
+    complete = len(reviewed) == len(links)
     evidence = dict(literal=rate(sum(link["literal"] for link in links), len(links)),
                     reviewed=rate(len(reviewed), len(links)), confirmed=confirmed,
-                    semantic=rate(confirmed, len(links)) if len(reviewed) == len(links) else None)
+                    semantic=rate(confirmed, len(links)) if complete else None,
+                    valid=rate(valid, len(links)) if complete else None)
     all_ids = set(rows)
     coverage = dict(statuses=by_status, machine=rate(len(succeeded), len(rows)),
                     unprocessed=rate(len(all_ids-succeeded), len(rows)),

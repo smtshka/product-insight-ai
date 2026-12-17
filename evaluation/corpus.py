@@ -19,7 +19,7 @@ BASE = Path(__file__).parent
 KEYS = tuple(k for k, *_ in read_taxonomy().entries())
 PLAN = {
     "tuning": dict(single=14, multiple=4, ambiguous=3, no_complaint=3, outside_taxonomy=4, duplicate=2),
-    "control": dict(single=31, multiple=19, ambiguous=10, no_complaint=10, outside_taxonomy=10, duplicate=10),
+    "control": dict(single=30, multiple=20, ambiguous=10, no_complaint=10, outside_taxonomy=10, duplicate=10),
 }
 
 
@@ -88,8 +88,9 @@ def load_split(split, base=BASE):
         require(label.family.strip() and set(label.evidence) <= set(KEYS), uid)
         require((label.reason != "no_complaint") if label.evidence else label.reason is not None, uid)
         for quotes in label.evidence.values():
-            require(quotes and len(set(quotes)) == len(quotes) and
-                    all(q.strip() and len(q) <= 120 and q in text for q in quotes), "Цитата " + uid)
+            require(len(quotes) == 1, "Нужна одна цитата на ключ " + uid)
+            quote = quotes[0]
+            require(quote.strip() and len(quote) <= 120 and quote in text, "Цитата " + uid)
         parent = first["duplicate_of"]
         require(parent == all_rows["duplicate_of"], uid)
         if parent:
@@ -148,7 +149,10 @@ def manifest(base=BASE):
                  "evaluation/__main__.py", "backend/app/demo.py", "backend/app/queue_state.py"):
         files[path] = digest((ROOT / path).read_bytes())
     files["json_schema"] = digest(canonical(BatchResult.model_json_schema()))
-    return dict(files=files, sha256=digest(canonical(files)))
+    datasets = {f"data/{name}.csv": {"split": name} for name in PLAN}
+    datasets["data/m02.csv"] = {"split": "smoke"}
+    bundle = dict(files=files, datasets=datasets)
+    return dict(bundle, sha256=digest(canonical(bundle)))
 
 
 def approval(decisions, base=BASE):
@@ -168,7 +172,7 @@ def freeze(decisions, owner_approved, base=BASE):
 
 def verify(lock, base=BASE):
     expected = approval(lock["approved"], base)
-    require(lock["files"] == expected["files"] and lock["sha256"] == expected["sha256"],
+    require(all(lock.get(k) == v for k, v in expected.items()),
             "Состав эксперимента изменился")
     when = datetime.fromisoformat(lock["frozen_at"])
     require(when.tzinfo is not None and when <= datetime.now(timezone.utc), "Неверное время фиксации")
