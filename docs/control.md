@@ -1,6 +1,74 @@
 # Операторская процедура 7B
 
-Только локальный PowerShell из корня проекта с Git, окружением backend `.venv` и существующим томом PostgreSQL. HTTP остаётся в `demo`. Не включать `APP_MODE=live`. Реальный контроль ещё не разрешён. Владелец утвердил комплект 17.12.2026 после проверки целостности. До отдельного разрешения расходов допустимы только проверки без генерации.
+Только локальный PowerShell из корня проекта с Git, окружением backend `.venv` и существующим томом PostgreSQL. HTTP остаётся в `demo`. Не включать `APP_MODE=live`. Владелец утвердил комплект 17.12.2026 после проверки целостности. Первый допуск уже израсходован. Для повторной попытки 18.12.2026 использовать только раздел ниже. Расходы требуют отдельного разрешения.
+
+## Повторная попытка 18.12.2026 UTC
+
+Прежний запуск `f0206e4a-0936-4e66-b717-a85de0856d30` завершился без предсказаний. Вызов `e8a9f0b3-39a8-4769-a37f-452cef0d751e` занимает одно место из 20 даже после сверки на 0 кредитов. Уникальный идентификатор второй попытки хранится отдельно. Прежний снимок `.local/control/run.json` обязателен, его SHA-256 — `8acb92742b2b7781991de88496eda57f4429369d6e4b3232a0c0b6d6edc751ee`. Не удалять том, не менять счётчики и не запускать исходную команду повторно.
+
+### До ввода ключа
+
+Выполнить в отдельном PowerShell из корня проекта на той же БД. Ниже стандартные пользователь и имя БД, при необходимости подставить действующие. Если стенд уже остановлен, оставить его остановленным. До полуночи UTC и истечения ключа должно оставаться не менее 40 минут. Не запускать другие обработчики. Срок разрешения проверяется часами PostgreSQL по UTC.
+
+```powershell
+$py = '.\.venv\Scripts\python.exe'
+$env:PYTHONUTF8 = '1'
+$lock = 'evaluation/gold.7b.lock.json'
+$dir = '.local/control'
+$out = "$dir/retry-20261218.json"
+if (Test-Path $out) { throw 'Retry output already exists' }
+& $py -m evaluation verify $lock
+if ($LASTEXITCODE) { throw 'Lock mismatch' }
+$env:POSTGRES_HOST = '127.0.0.1'
+$env:POSTGRES_PORT = '55438'
+$env:POSTGRES_USER = 'insight'
+$env:POSTGRES_DB = 'insight'
+$env:POSTGRES_PASSWORD = [Net.NetworkCredential]::new('', (Read-Host 'Пароль PostgreSQL' -AsSecureString)).Password
+$env:LLM_CALLS_PER_RUN = '19'
+$env:LLM_CALLS_PER_DAY = '20'
+docker compose stop app
+if ($LASTEXITCODE) { throw 'Stop failed' }
+docker compose -f compose.yaml -f compose.control.yaml up -d --wait db
+if ($LASTEXITCODE) { throw 'DB failed' }
+& $py -m backend.prepare
+if ($LASTEXITCODE) { throw 'Migration failed' }
+& $py -m backend.reconcile status
+if ($LASTEXITCODE) { throw 'Status failed' }
+```
+
+Сверить `resolved_at` и `credits="0"` именно у указанного вызова. Требуются `unresolved=0`, `payment_required=false`. Если `review_required=false`, пропустить следующий блок. Если `review_required=true`, владелец должен отдельно подтвердить снятие запрета и фактический доступный положительный остаток в кабинете. При сомнении остановиться. Не подставлять лимит ключа вместо остатка. Снятие запрета само по себе не запускает генерацию.
+
+```powershell
+$balance = Read-Host 'Подтверждённый доступный остаток в кредитах, через точку'
+& $py -m backend.reconcile release --available-credits $balance --owner-approved
+if ($LASTEXITCODE) { throw 'Release refused' }
+```
+
+```powershell
+& $py -m evaluation.control_retry --status
+if ($LASTEXITCODE) { throw 'Retry unavailable' }
+```
+
+Продолжать только при `control_retry_run_id=null` и `ready: 16 primary + 3 repair, 19 additional, 20 total`. Для исходной попытки должны быть `day_used=1` и `day_reserved=0`. Проверить лимит и срок выделенного ключа. План — 80 уникальных строк, 16 пакетов по 5, до 3 одиночных repair, максимум 19 новых обращений по одному с паузой 61 с. Нового бюджета кредитов эта процедура не выделяет.
+
+### Только владельцу после разрешения расходов
+
+Выполнить один раз. Ввести действующий ключ только в скрытое приглашение. Не передавать его аргументом, в чате или через файл. После фиксации допуска прерывание процесса не даёт нового разрешения.
+
+```powershell
+& $py -m evaluation.control_retry --approve-one-control-retry --out $out
+$result = $LASTEXITCODE
+& $py -m evaluation.control_retry --status
+& $py -m backend.reconcile status
+```
+
+Код 0 — завершено, 2 — сохранён неполный снимок или неизвестен расход. При 1 или прерывании проверить `control_retry_run_id`. Если он занят и снимка нет, убедиться, что операторский процесс остановлен, выждать 120 секунд и выполнить **только** `& $py -m evaluation.control_retry --recover --out $out`. Эта команда не вызывает Mozg. При неизвестном расходе сохранить блокировку до новой сверки.
+
+Проверить SHA-256 нового файла, `meta.original_run_id`, `meta.combined_calls` (оба запуска) и `usage.used_calls` (только повторная попытка). Сохранить оба снимка отдельно. Для оценки выполнить `& $py -m evaluation score control $out --lock $lock --out "$dir/report-retry"`. Проверку смысла цитат и возврат обычного Compose выполнить по разделу 4 с путями нового отчёта. Не объединять первую неудачу и вторую попытку как 160 отзывов.
+
+---
+
+**Архив исходного запуска.** Разделы 1–3 ниже описывают первый допуск, он уже использован.
 
 ## 1. Проверка и утверждение
 
