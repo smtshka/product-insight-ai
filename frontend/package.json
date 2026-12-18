@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
-    "test:e2e": "node e2e/card.cjs",
+    "test:e2e": "node e2e/card.cjs && node e2e/import.cjs",
     "build": "npm run typecheck && vite build"
   },
   "dependencies": {

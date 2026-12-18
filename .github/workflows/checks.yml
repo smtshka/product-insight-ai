@@ -8,27 +8,53 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: pia-ci-${{ github.run_id }}-${{ github.run_attempt }}
+      POSTGRES_HOST: 127.0.0.1
+      POSTGRES_PORT: "55438"
+      RUN_DB_TESTS: "1"
     steps:
       - uses: actions/checkout@v4
-      - name: Подготовить одноразовый пароль базы
-        run: echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
-      - name: Собрать приложение и дождаться готовности
-        run: docker compose up --build --wait --wait-timeout 120
-      - name: Проверить страницу и состояние приложения
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Проверить отслеживаемые файлы и хеши 7B
         run: |
-          curl -fsS http://127.0.0.1:8000/ | grep -q 'id="root"'
-          curl -fsS http://127.0.0.1:8000/health/live | grep -q alive
-          curl -fsS http://127.0.0.1:8000/health/ready | grep -q ready
-      - name: Запустить тесты без внешнего API
-        run: docker compose exec -T -e RUN_DB_TESTS=1 app python -m pytest -p no:cacheprovider -q backend/tests
+          python ci/check_secrets.py
+          (cd evaluation/results/7b && sha256sum --strict -c SHA256SUMS)
+      - name: Подготовить зависимости автономных проверок
+        run: |
+          python -m pip install -r backend/requirements.txt
+          python -m pip check
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Пройти сценарий импорта и экспорта в Chrome
+      - name: Проверить TypeScript и сборку Vite
         run: |
           npm --prefix frontend ci --ignore-scripts --no-audit --no-fund
-          npm --prefix frontend run test:e2e
+          npm --prefix frontend run build
+      - name: Проверить миграции, перезапуск, backend и оценку без внешнего API
+        shell: bash
+        run: |
+          set -euo pipefail
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          export POSTGRES_PASSWORD="$password"
+          dc=(docker compose -f compose.yaml -f compose.control.yaml)
+          "${dc[@]}" up -d --build --wait --wait-timeout 120
+          curl -fsS http://127.0.0.1:8000/ | grep -q 'id="root"'
+          python ci/check_restart.py
+          "${dc[@]}" exec -T -e RUN_DB_TESTS=1 app python -m pytest -p no:cacheprovider -q backend/tests --tb=short | tee "$RUNNER_TEMP/backend.txt"
+          python -m pytest -p no:cacheprovider -q evaluation ci --tb=short | tee "$RUNNER_TEMP/offline.txt"
+          if grep -Eq '[0-9]+ (skipped|xfailed|xpassed)' "$RUNNER_TEMP/backend.txt" "$RUNNER_TEMP/offline.txt"; then
+            echo 'В обязательных проверках обнаружены пропуски'
+            exit 1
+          fi
+      - name: Пройти сценарии CSV и XLSX в Chrome
+        run: npm --prefix frontend run test:e2e
       - name: Остановить тестовое окружение
         if: always()
-        run: docker compose down --volumes
+        run: POSTGRES_PASSWORD=cleanup docker compose -f compose.yaml -f compose.control.yaml down --volumes
