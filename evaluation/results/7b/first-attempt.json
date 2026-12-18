@@ -1,0 +1,457 @@
+{
+  "meta": {
+    "run_id": "f0206e4a-0936-4e66-b717-a85de0856d30",
+    "split": "control",
+    "sha256": "daf946042d466bac1ddf34feb5d18e852e867cc4682542f5e98a9c6b8ce8b5d5",
+    "lock_sha256": "5ba6fcc260a26f645dd00c140cdcf351e34c2034c105f1bcc35095a21699baad",
+    "mode": "live",
+    "policy": "first_only",
+    "eligible_count": 80,
+    "revision": 3,
+    "status": "failed",
+    "stop_reason": "usage_unknown",
+    "created_at": "2026-12-18T06:28:13.448146+00:00",
+    "started_at": "2026-12-18T06:28:13.479115+00:00",
+    "finished_at": "2026-12-18T06:28:15.189633+00:00",
+    "taxonomy": "transfers.v1",
+    "schema": "review.v1",
+    "model": "openai/gpt-6-luna",
+    "prompt": "classify.v1:7fe731cb81770c39f7d97a99e8368daa1c4b6961927c12d337fd3490b857e66b,repair.v1:afe67023c487b4377a25dca01a43308f0e70b8a489e0660ed545798b5d8dcd18",
+    "rules": "mozg.chat.v1",
+    "call_limit": 20,
+    "dataset_version": "control.first_only.v1",
+    "transport": "operator_http",
+    "capture_commit": "08bb9d5ade7a62b33919590860d5944bf9dd286d",
+    "operator_sha256": "069f72364ae4d6b58b9d92151ff4971a53ae2068af2446939b4ff4134031cd6d"
+  },
+  "usage": {
+    "used_calls": 1,
+    "unknown_calls": 1,
+    "repair_share": {
+      "n": 0,
+      "d": 1,
+      "value": 0.0
+    },
+    "confirmed_tokens": 0,
+    "input_known_at_close": 0,
+    "output_known_at_close": 0,
+    "total_tokens": null,
+    "elapsed_seconds": 1.741487,
+    "processing_seconds": 1.710518
+  },
+  "records": {
+    "2": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "3": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "4": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "5": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "6": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "7": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "8": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "9": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "10": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "11": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "12": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "14": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "15": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "16": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "17": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "18": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "19": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "20": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "22": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "23": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "24": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "25": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "26": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "27": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "28": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "30": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "31": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "32": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "33": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "34": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "35": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "36": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "38": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "39": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "40": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "41": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "42": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "43": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "44": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "46": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "47": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "48": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "49": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "50": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "51": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "52": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "54": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "55": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "56": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "57": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "58": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "59": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "60": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "62": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "63": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "64": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "65": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "66": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "67": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "68": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "70": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "71": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "72": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "73": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "74": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "75": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "76": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "78": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "79": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "80": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "81": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "82": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "83": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "84": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "86": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "87": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "88": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "89": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "90": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    },
+    "91": {
+      "status": "failed",
+      "validated_output": null,
+      "manual": false
+    }
+  },
+  "calls": [
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "e8a9f0b3-39a8-4769-a37f-452cef0d751e",
+      "input_tokens": null,
+      "output_tokens": null,
+      "usage_unknown": true,
+      "error_type": "configuration_unavailable",
+      "duration_ms": 1640,
+      "size": 5
+    }
+  ]
+}

@@ -1,0 +1,1430 @@
+{
+  "meta": {
+    "run_id": "b6fddadf-0427-4326-9495-f8fcfe9e477f",
+    "split": "control",
+    "sha256": "daf946042d466bac1ddf34feb5d18e852e867cc4682542f5e98a9c6b8ce8b5d5",
+    "lock_sha256": "5ba6fcc260a26f645dd00c140cdcf351e34c2034c105f1bcc35095a21699baad",
+    "mode": "live",
+    "policy": "first_only",
+    "eligible_count": 80,
+    "revision": 54,
+    "status": "completed",
+    "stop_reason": null,
+    "created_at": "2026-12-18T06:44:26.179206+00:00",
+    "started_at": "2026-12-18T06:44:26.250443+00:00",
+    "finished_at": "2026-12-18T07:02:36.077864+00:00",
+    "taxonomy": "transfers.v1",
+    "schema": "review.v1",
+    "model": "openai/gpt-6-luna",
+    "prompt": "classify.v1:7fe731cb81770c39f7d97a99e8368daa1c4b6961927c12d337fd3490b857e66b,repair.v1:afe67023c487b4377a25dca01a43308f0e70b8a489e0660ed545798b5d8dcd18",
+    "rules": "mozg.chat.v1",
+    "call_limit": 19,
+    "dataset_version": "control.first_only.v1",
+    "transport": "operator_http",
+    "capture_commit": "6cca9c23ed58d100193a4c162a729dee03ff092f",
+    "operator_sha256": "7d5f7d0583cc58e4beed0bbc858de46b927a5756805f5188fcbfd1992e15e150",
+    "original_run_id": "f0206e4a-0936-4e66-b717-a85de0856d30",
+    "original_claim_id": "e8a9f0b3-39a8-4769-a37f-452cef0d751e",
+    "original_snapshot_sha256": "8acb92742b2b7781991de88496eda57f4429369d6e4b3232a0c0b6d6edc751ee",
+    "combined_calls": 19
+  },
+  "usage": {
+    "used_calls": 18,
+    "unknown_calls": 0,
+    "repair_share": {
+      "n": 2,
+      "d": 18,
+      "value": 0.1111111111111111
+    },
+    "confirmed_tokens": 31647,
+    "input_known_at_close": 28254,
+    "output_known_at_close": 3393,
+    "total_tokens": 31647,
+    "elapsed_seconds": 1089.898658,
+    "processing_seconds": 1089.827421
+  },
+  "records": {
+    "2": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 2,
+        "problems": [
+          {
+            "quote": "чек прошлого перевода не удаётся загрузить",
+            "entity": "receipt",
+            "category": "result",
+            "subcategory": "unavailable"
+          },
+          {
+            "quote": "новый перевод при отправке завершается ошибкой соединения",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "3": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "no_complaint",
+        "row_id": 3,
+        "problems": []
+      },
+      "manual": false
+    },
+    "4": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 4,
+        "problems": []
+      },
+      "manual": false
+    },
+    "5": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 5,
+        "problems": []
+      },
+      "manual": false
+    },
+    "6": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 6,
+        "problems": []
+      },
+      "manual": false
+    },
+    "7": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 7,
+        "problems": [
+          {
+            "quote": "«Открыть чек» — бесконечный кружок вместо чека",
+            "entity": "receipt",
+            "category": "result",
+            "subcategory": "unavailable"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "8": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 8,
+        "problems": [
+          {
+            "quote": "до отправки про неё ни слова",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "9": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 9,
+        "problems": []
+      },
+      "manual": false
+    },
+    "10": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 10,
+        "problems": [
+          {
+            "quote": "Пароля из SMS на этот перевод так и нет",
+            "entity": "sms",
+            "category": "confirmation",
+            "subcategory": "missing_code"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "11": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 11,
+        "problems": [
+          {
+            "quote": "на перевод эсэмэска с цифрами не поступает",
+            "entity": "sms",
+            "category": "confirmation",
+            "subcategory": "missing_code"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "12": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 12,
+        "problems": [
+          {
+            "quote": "Не выполнено, попробуйте позднее",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "14": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 14,
+        "problems": []
+      },
+      "manual": false
+    },
+    "15": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 15,
+        "problems": [
+          {
+            "quote": "Каждую попытку отправки банк отклоняет",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "16": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 16,
+        "problems": [
+          {
+            "quote": "Перевод по мобильному отца сообщает «Нет совпадений»",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          },
+          {
+            "quote": "нет ни результата, ни понимания, получены ли деньги",
+            "entity": "transfer",
+            "category": "result",
+            "subcategory": "unclear_status"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "17": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 17,
+        "problems": [
+          {
+            "quote": "Боюсь повторить, вдруг деньги уже дошли",
+            "entity": "transfer",
+            "category": "result",
+            "subcategory": "unclear_status"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "18": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 18,
+        "problems": [
+          {
+            "quote": "Первый код по СМС для оплаты билетов не пришёл",
+            "entity": "sms",
+            "category": "confirmation",
+            "subcategory": "missing_code"
+          },
+          {
+            "quote": "Чек по этой операции выдаёт ошибку при открытии",
+            "entity": "receipt",
+            "category": "result",
+            "subcategory": "unavailable"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "19": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 19,
+        "problems": [
+          {
+            "quote": "Из выбора исчез банк моей карты",
+            "entity": "bank",
+            "category": "recipient",
+            "subcategory": "not_found"
+          },
+          {
+            "quote": "при отправке в другой банк сервис отказал в переводе",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "20": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 20,
+        "problems": []
+      },
+      "manual": false
+    },
+    "22": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 22,
+        "problems": [
+          {
+            "quote": "Перед подтверждением нет пояснения, почему комиссия изменилась после выбора счёта",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          },
+          {
+            "quote": "После оплаты кнопка скачивания чека совсем не реагирует",
+            "entity": "receipt",
+            "category": "result",
+            "subcategory": "unavailable"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "23": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 23,
+        "problems": []
+      },
+      "manual": false
+    },
+    "24": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 24,
+        "problems": []
+      },
+      "manual": false
+    },
+    "25": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 25,
+        "problems": [
+          {
+            "quote": "Какому статусу верить?",
+            "entity": "transfer",
+            "category": "result",
+            "subcategory": "unclear_status"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "26": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "no_complaint",
+        "row_id": 26,
+        "problems": []
+      },
+      "manual": false
+    },
+    "27": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 27,
+        "problems": [
+          {
+            "quote": "такого пользователя нет",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "28": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 28,
+        "problems": []
+      },
+      "manual": false
+    },
+    "30": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 30,
+        "problems": []
+      },
+      "manual": false
+    },
+    "31": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 31,
+        "problems": [
+          {
+            "quote": "Номер тёти выдаёт «получателей нет»",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          },
+          {
+            "quote": "при попытке отправить отказ с ошибкой",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "32": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 32,
+        "problems": [
+          {
+            "quote": "«адресат не зарегистрирован»",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "33": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 33,
+        "problems": [
+          {
+            "quote": "«В переводе отказано»",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "34": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 34,
+        "problems": [
+          {
+            "quote": "Банк водителя не отображается",
+            "entity": "bank",
+            "category": "recipient",
+            "subcategory": "not_found"
+          },
+          {
+            "quote": "подтверждающая смс не дошла",
+            "entity": "sms",
+            "category": "confirmation",
+            "subcategory": "missing_code"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "35": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 35,
+        "problems": [
+          {
+            "quote": "не находит родителя по номеру телефона",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          },
+          {
+            "quote": "не могу сохранить чек за прошлый взнос",
+            "entity": "receipt",
+            "category": "result",
+            "subcategory": "unavailable"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "36": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 36,
+        "problems": [
+          {
+            "quote": "код для перевода не пришёл по СМС",
+            "entity": "sms",
+            "category": "confirmation",
+            "subcategory": "missing_code"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "38": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 38,
+        "problems": [
+          {
+            "quote": "До нажатия «Подтвердить» неясно, с какой части посчитают комиссию",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "39": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 39,
+        "problems": []
+      },
+      "manual": false
+    },
+    "40": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 40,
+        "problems": []
+      },
+      "manual": false
+    },
+    "41": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 41,
+        "problems": [
+          {
+            "quote": "Банк преподавателя в поиске отсутствует",
+            "entity": "bank",
+            "category": "recipient",
+            "subcategory": "not_found"
+          },
+          {
+            "quote": "перед оплатой не раскрывается расчёт комиссии",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "42": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 42,
+        "problems": []
+      },
+      "manual": false
+    },
+    "43": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 43,
+        "problems": [
+          {
+            "quote": "Как понять, зачислили или нет?",
+            "entity": "transfer",
+            "category": "result",
+            "subcategory": "unclear_status"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "44": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 44,
+        "problems": [
+          {
+            "quote": "Сохранить чек на устройство не выходит",
+            "entity": "receipt",
+            "category": "result",
+            "subcategory": "unavailable"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "46": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 46,
+        "problems": [
+          {
+            "quote": "Операция недоступна в это время",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "47": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 47,
+        "problems": [
+          {
+            "quote": "в карточке вместо результата вопросительный знак. Получили ли его?",
+            "entity": "transfer",
+            "category": "result",
+            "subcategory": "unclear_status"
+          },
+          {
+            "quote": "пропал банк хозяина из перечня",
+            "entity": "bank",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "48": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 48,
+        "problems": [
+          {
+            "quote": "не получаю SMS с паролем на перевод",
+            "entity": "sms",
+            "category": "confirmation",
+            "subcategory": "missing_code"
+          },
+          {
+            "quote": "по телефону друга приложение не видит получателя",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "49": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 49,
+        "problems": []
+      },
+      "manual": false
+    },
+    "50": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 50,
+        "problems": [
+          {
+            "quote": "так и не было СМС с паролем",
+            "entity": "sms",
+            "category": "confirmation",
+            "subcategory": "missing_code"
+          },
+          {
+            "quote": "операция без отметки о результате, не знаю, дошли ли",
+            "entity": "transfer",
+            "category": "result",
+            "subcategory": "unclear_status"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "51": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 51,
+        "problems": []
+      },
+      "manual": false
+    },
+    "52": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 52,
+        "problems": [
+          {
+            "quote": "По этому телефону поиск выдаёт ноль получателей.",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "54": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "no_complaint",
+        "row_id": 54,
+        "problems": []
+      },
+      "manual": false
+    },
+    "55": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 55,
+        "problems": []
+      },
+      "manual": false
+    },
+    "56": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 56,
+        "problems": [
+          {
+            "quote": "в выдаче отсутствует банк, куда приходит зарплата.",
+            "entity": "bank",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "57": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 57,
+        "problems": [
+          {
+            "quote": "Нужного банка среди вариантов так и не оказалось.",
+            "entity": "bank",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "58": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 58,
+        "problems": [
+          {
+            "quote": "Приложение не нашло участника по мобильному",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          },
+          {
+            "quote": "до согласия на перевод не показан размер комиссии",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "59": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "no_complaint",
+        "row_id": 59,
+        "problems": []
+      },
+      "manual": false
+    },
+    "60": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "no_complaint",
+        "row_id": 60,
+        "problems": []
+      },
+      "manual": false
+    },
+    "62": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 62,
+        "problems": [
+          {
+            "quote": "на отправку сразу приходит отказ",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          },
+          {
+            "quote": "перевод отправился, но отмечен серым и непонятно, выполнен ли",
+            "entity": "transfer",
+            "category": "result",
+            "subcategory": "unclear_status"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "63": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 63,
+        "problems": [
+          {
+            "quote": "Банк старшего по дому найти не могу",
+            "entity": "bank",
+            "category": "recipient",
+            "subcategory": "not_found"
+          },
+          {
+            "quote": "при открытии квитанции за перевод ошибка, чек недоступен",
+            "entity": "receipt",
+            "category": "result",
+            "subcategory": "unavailable"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "64": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 64,
+        "problems": [
+          {
+            "quote": "На этапе согласия неясно, за что берут комиссию",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          },
+          {
+            "quote": "запрошенный SMS-код не доставили",
+            "entity": "sms",
+            "category": "confirmation",
+            "subcategory": "missing_code"
+          },
+          {
+            "quote": "на отправку с другого счёта явный отказ",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "65": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 65,
+        "problems": [
+          {
+            "quote": "чек не даёт открыть",
+            "entity": "receipt",
+            "category": "result",
+            "subcategory": "unavailable"
+          },
+          {
+            "quote": "по рабочему телефону адресат не определяется",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "66": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 66,
+        "problems": [
+          {
+            "quote": "Банк, который получатель отметил основным, пропал из выбора",
+            "entity": "bank",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "67": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 67,
+        "problems": [
+          {
+            "quote": "Заранее не показывают сбор за перевод",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          },
+          {
+            "quote": "при отправке появляется отказ по лимиту",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "68": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 68,
+        "problems": []
+      },
+      "manual": false
+    },
+    "70": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "no_complaint",
+        "row_id": 70,
+        "problems": []
+      },
+      "manual": false
+    },
+    "71": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 71,
+        "problems": []
+      },
+      "manual": false
+    },
+    "72": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 72,
+        "problems": [
+          {
+            "quote": "нельзя понять, какую комиссию применят — обычную или льготную",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "73": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "no_complaint",
+        "row_id": 73,
+        "problems": []
+      },
+      "manual": false
+    },
+    "74": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 74,
+        "problems": [
+          {
+            "quote": "Не могу найти банк адресата ни под старым, ни под новым названием",
+            "entity": "bank",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "75": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 75,
+        "problems": [
+          {
+            "quote": "не понимаю, как округлили комиссию",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "76": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 76,
+        "problems": []
+      },
+      "manual": false
+    },
+    "78": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "no_complaint",
+        "row_id": 78,
+        "problems": []
+      },
+      "manual": false
+    },
+    "79": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 79,
+        "problems": [
+          {
+            "quote": "получаю ошибку «Перевод самому себе запрещён»",
+            "entity": "transfer",
+            "category": "sending",
+            "subcategory": "rejected"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "80": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 80,
+        "problems": []
+      },
+      "manual": false
+    },
+    "81": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 81,
+        "problems": []
+      },
+      "manual": false
+    },
+    "82": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 82,
+        "problems": [
+          {
+            "quote": "Это ноль или ещё не рассчитали?",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "83": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "ambiguous",
+        "row_id": 83,
+        "problems": []
+      },
+      "manual": false
+    },
+    "84": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 84,
+        "problems": [
+          {
+            "quote": "СМС для подтверждения перевода не доходит",
+            "entity": "sms",
+            "category": "confirmation",
+            "subcategory": "missing_code"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "86": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "no_complaint",
+        "row_id": 86,
+        "problems": []
+      },
+      "manual": false
+    },
+    "87": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": "outside_taxonomy",
+        "row_id": 87,
+        "problems": []
+      },
+      "manual": false
+    },
+    "88": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 88,
+        "problems": [
+          {
+            "quote": "с тем же номером в новом переводе человек не находится",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "89": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 89,
+        "problems": [
+          {
+            "quote": "сам чек так и не загружается",
+            "entity": "receipt",
+            "category": "result",
+            "subcategory": "unavailable"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "90": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 90,
+        "problems": [
+          {
+            "quote": "СМС-пароля не дождался",
+            "entity": "sms",
+            "category": "confirmation",
+            "subcategory": "missing_code"
+          },
+          {
+            "quote": "пропала информация о комиссии",
+            "entity": "fee",
+            "category": "confirmation",
+            "subcategory": "unclear_fee"
+          },
+          {
+            "quote": "скачивание чека заканчивается ошибкой",
+            "entity": "receipt",
+            "category": "result",
+            "subcategory": "unavailable"
+          }
+        ]
+      },
+      "manual": false
+    },
+    "91": {
+      "status": "succeeded",
+      "validated_output": {
+        "reason": null,
+        "row_id": 91,
+        "problems": [
+          {
+            "quote": "На любой местный номер отвечает «клиент не найден»",
+            "entity": "phone",
+            "category": "recipient",
+            "subcategory": "not_found"
+          }
+        ]
+      },
+      "manual": false
+    }
+  },
+  "calls": [
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "57fcb71c-d346-47a6-8410-01eb1a3c7d8f",
+      "input_tokens": 1545,
+      "output_tokens": 140,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 3492,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "9d485411-6bba-45cb-af2d-8ccce0077c3d",
+      "input_tokens": 1563,
+      "output_tokens": 193,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2547,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "31357aa1-c89c-4984-a833-651175d33f6e",
+      "input_tokens": 1588,
+      "output_tokens": 223,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 3022,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "b4c0a8b1-2cbe-4a23-b5fd-fa6eb544a1a1",
+      "input_tokens": 1591,
+      "output_tokens": 252,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2974,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "11ca13c4-16d0-4d8f-994d-96834ee2a77b",
+      "input_tokens": 1558,
+      "output_tokens": 130,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2354,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "0073b0d9-810f-43f1-8ecc-f001b2ca88ce",
+      "input_tokens": 1585,
+      "output_tokens": 232,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 4071,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "4d19d037-23c2-441b-9700-db86444506b4",
+      "input_tokens": 1581,
+      "output_tokens": 203,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2741,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "1496bef7-1e31-4f03-a61f-f194be5b7826",
+      "input_tokens": 1586,
+      "output_tokens": 212,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2505,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "8418756a-93d7-4304-9dfa-a8d4e955b8a6",
+      "input_tokens": 1598,
+      "output_tokens": 247,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 3152,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "4e41ab6b-dc6d-4382-bad4-2f55efd16819",
+      "input_tokens": 1563,
+      "output_tokens": 167,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2624,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "f3b144aa-703f-46f3-81ff-dafd1efd72b0",
+      "input_tokens": 1594,
+      "output_tokens": 255,
+      "usage_unknown": false,
+      "error_type": "invalid_output",
+      "duration_ms": 3031,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "5528bc76-540e-429e-9b48-4eda2da386a6",
+      "input_tokens": 1588,
+      "output_tokens": 294,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2787,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "86a16d96-6f16-4edc-a6c6-4f148e122dab",
+      "input_tokens": 1555,
+      "output_tokens": 152,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2420,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "4ba8cc37-737a-43d2-a7e6-71621e2e29ab",
+      "input_tokens": 1573,
+      "output_tokens": 143,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2165,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "ac65a98d-a97d-4e8a-b1c9-db7f4332946a",
+      "input_tokens": 1555,
+      "output_tokens": 137,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2387,
+      "size": 5
+    },
+    {
+      "kind": "classify",
+      "budget_day": "2026-12-18",
+      "claim_id": "bc9bb3eb-6624-4e1c-acfc-32faec266395",
+      "input_tokens": 1583,
+      "output_tokens": 237,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 3238,
+      "size": 5
+    },
+    {
+      "kind": "repair",
+      "budget_day": "2026-12-18",
+      "claim_id": "5e7a67ce-abcd-41b8-9daa-2cbbc266f83b",
+      "input_tokens": 1524,
+      "output_tokens": 91,
+      "usage_unknown": false,
+      "error_type": "invalid_output",
+      "duration_ms": 2303,
+      "size": 1
+    },
+    {
+      "kind": "repair",
+      "budget_day": "2026-12-18",
+      "claim_id": "c1f4364b-675c-4cab-848c-20f394f300dd",
+      "input_tokens": 1524,
+      "output_tokens": 85,
+      "usage_unknown": false,
+      "error_type": null,
+      "duration_ms": 2983,
+      "size": 1
+    }
+  ]
+}
