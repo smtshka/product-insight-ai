@@ -39,7 +39,13 @@ progress::-webkit-progress-value { background:var(--accent); border-radius:5px }
 .assignment span { display:block; color:#5f6174; margin-top:2px }
 .zero { text-align:center; margin:20px 0; padding:18px 8px; background:#f8f9fc; border-radius:10px }
 .history { padding:10px }
-.history button { padding:18px; border-radius:12px; display:grid; gap:15px; align-items:center; text-align:left; font-size:15px; width:100%; grid-template-columns:2fr 1.5fr 1fr 150px 20px; justify-items:start }
+.history button {
+  display:grid; width:100%; align-items:center; gap:16px;
+  grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.2fr) auto auto 20px;
+  padding:16px; border-radius:var(--r-md); text-align:left; font-size:15px; overflow-wrap:anywhere;
+}
+.history .badge { margin:0; white-space:normal }
+.history small { color:var(--ink-2) }
 .history button + button { border-top:1px solid var(--line) }
 .history svg { color:var(--accent) }
 @media (max-width:1180px) {
@@ -53,25 +59,34 @@ progress::-webkit-progress-value { background:var(--accent); border-radius:5px }
   .overview { grid-template-columns:repeat(3,minmax(0,1fr)) }
   .completion { grid-column:1/-1 }
   .overview > div:not(.completion) { padding-left:10px }
-  .history button { grid-template-columns:1fr 1fr }
-  .history svg { display:none }
+  .history button { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 16px }
+  .history button > b { grid-column:1/-1; grid-row:1; padding-right:32px }
+  .history svg { grid-column:2; grid-row:1; justify-self:end }
 }
 @media (max-width:560px) {
   .tabs { justify-content:space-between }
   .tabs button { padding:10px 6px }
   .tabs svg { display:none }
   .badge { margin-top:9px }
-  .reports small, .filters button { font-size:12px }
-  .filters button { padding:7px }
-  .overview { gap:10px; align-items:start }
-  .overview > div:not(.completion) { padding:0; border:0; font-size:21px }
-  .overview small { min-height:36px }
-  .history button { padding:12px; grid-template-columns:1fr auto; gap:8px }
-  .history button span:first-child, .history button span:nth-child(2) { grid-column:1/-1 }
+  .filters button { padding:8px; min-height:44px; font-size:13px }
+  .overview { grid-template-columns:minmax(0,1fr); gap:8px }
+  .completion { margin-bottom:6px }
+  .overview > div:not(.completion,.breakdown) {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:0; border:0; font-size:15px;
+  }
+  .overview small { font-size:14px; color:var(--ink-2); margin:0 }
+  .overview > .breakdown:not(.completion) { display:grid; gap:8px; margin-top:4px; padding-top:12px }
+  .breakdown span:not(:last-child) { display:flex; justify-content:space-between; gap:4px; flex-wrap:wrap }
+  .breakdown b { margin:0 }
+  .history button { padding:12px; grid-template-columns:minmax(0,1fr); gap:12px }
+  .history svg { grid-column:1 }
+  .history button > span { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px }
+  .history small { margin:0 }
   .source-row { grid-template-columns:1fr; gap:5px }
   .reports h2 { font-size:20px }
 }
 @media (max-width:370px) {
   .tabs button { font-size:12px; padding:10px 3px }
-  .overview small { font-size:11px }
+  .history button { padding:8px; font-size:14px }
 }

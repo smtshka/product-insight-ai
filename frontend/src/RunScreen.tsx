@@ -106,10 +106,12 @@ export function History({ open }: { open: (id: string) => void }) {
       <div className="message">Здесь появятся запуски после подтверждения файла в разделе «Импорт отзывов».</div> :
       <div className="panel history">{data.map(run =>
         <button key={run.run_id} onClick={() => open(run.run_id)}>
-          <span><small>{created(run)}</small><b>Переводы по номеру телефона</b></span>
+          <b>Переводы по номеру телефона</b>
+          <span><small>Дата запуска</small>{created(run)}</span>
           <span><small>Период отзывов</small>{period(run)}</span>
           <span><small>Разобрано</small>{run.coverage.total_count} из {run.eligible_count}</span>
-          <Badge run={run}/><Glyph name="arrow"/>
+          <span><small>Статус</small><Badge run={run}/></span>
+          <Glyph name="arrow"/>
         </button>)}</div>)}
   </div>;
 }
@@ -222,7 +224,7 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
       </div>
       <section className="panel overview" data-revision={run.revision} aria-live="polite">
         <div className="completion">
-          <div><b>Разобрано {run.coverage.total_count} из {run.eligible_count} · {run.coverage.total_pct.toLocaleString("ru-RU")} %</b>
+          <div><b>Разобрано {run.coverage.total_count} из {run.eligible_count} · {run.coverage.total_pct.toLocaleString("ru-RU")}&nbsp;%</b>
             <span>{active(run) ? "Можно закрыть вкладку. Разбор продолжится на сервере." :
               "Покрытие показывает полноту разбора. Точность оценивается отдельно."}</span></div>
           <progress aria-label="Покрытие" max={run.eligible_count} value={run.coverage.total_count}/>
@@ -231,7 +233,7 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
         <div><small>Требуют проверки</small><b>{run.needs_review_count}</b></div>
         <div><small>Исключено</small><b>{run.excluded_counts.invalid + run.excluded_counts.excluded_duplicate}</b></div>
         <div className="breakdown">
-          <span>Автоматически <b>{run.coverage.machine_count} из {run.eligible_count} · {run.coverage.machine_pct.toLocaleString("ru-RU")} %</b></span>
+          <span>Автоматически <b>{run.coverage.machine_count} из {run.eligible_count} · {run.coverage.machine_pct.toLocaleString("ru-RU")}&nbsp;%</b></span>
           <span>Вручную <b>{run.coverage.manual_count}</b></span>
           <span>Без решения <b>{run.coverage.remaining_count}</b></span>
           <span>Исправленные отзывы учитываются в общем итоге один раз.</span>
@@ -246,7 +248,7 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
       <div className="result-layout">
         <section className="panel groups">
           <h2 id="groups-title">Группы проблем</h2>
-          <p>Доли рассчитаны от {run.eligible_count} пригодных отзывов. Один отзыв может входить в несколько групп, поэтому сумма долей может превышать 100 %.</p>
+          <p>Доли рассчитаны от {run.eligible_count} пригодных отзывов. Один отзыв может входить в несколько групп, поэтому сумма долей может превышать 100&nbsp;%.</p>
           {run.groups.length === 0 && <p className="zero">{active(run) ? "Ожидаем результаты…" :
             run.coverage.total_count === 0 ? "Нет успешных результатов." : "В текущей разметке нет назначенных проблем."}</p>}
           {run.groups.map(group => <button key={group.issue_id} aria-pressed={filter === group.issue_id}
@@ -254,7 +256,7 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
             <small>{group.category}{group.card_state === "verified" && " · Подтверждена"}</small>
             <span><b>{group.title}</b><strong>{group.count}</strong></span>
             <span className="bar-line"><span><i style={{width: group.share_pct + "%"}}/></span>
-              {group.share_pct.toLocaleString("ru-RU")} %</span>
+              {group.share_pct.toLocaleString("ru-RU")}&nbsp;%</span>
           </button>)}
         </section>
         <section className="panel sources" ref={sources}>

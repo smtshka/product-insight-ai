@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import type { Issue, Review, Run } from "./RunScreen";
 
@@ -111,7 +111,8 @@ export function ReviewEditor({ initial, current, version, run, cancel, saved, re
   const valid = start >= 0 && end > start && end-start <= 120 && !!quote.trim();
   const available = run.issues.filter(i => !problems.some(p => p.issue_id === i.issue_id));
 
-  useEffect(() => {
+  // Close before React detaches the dialog to restore focus to the edited row.
+  useLayoutEffect(() => {
     const node = dialog.current!;
     const field = input.current!;
     // Native select also covers selection handles and programmatic selection

@@ -58,6 +58,8 @@ jobs:
         run: npm --prefix frontend run test:e2e
       - name: Проверить восстановление назначения и историю строки
         run: node frontend/e2e/review.cjs
+      - name: Проверить настройки импорта, клавиатуру и подтверждение карточки
+        run: node frontend/e2e/ux.cjs
       - name: Остановить тестовое окружение
         if: always()
         run: POSTGRES_PASSWORD=cleanup docker compose -f compose.yaml -f compose.control.yaml down --volumes

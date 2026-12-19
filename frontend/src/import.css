@@ -48,13 +48,19 @@
 .snippet small { margin:0 0 4px }
 .snippet p { max-height:76px; overflow:auto; white-space:pre-wrap }
 .importer fieldset { display:grid; gap:16px; border:0; padding:0; margin:0; min-width:0 }
-.importer label, .policy strong { display:block; min-width:0; font-size:14px; font-weight:600 }
+.importer label { display:block; min-width:0; font-size:14px; font-weight:600 }
+.parsing summary { cursor:pointer; padding:10px 0; min-height:44px; font-weight:600; color:var(--accent) }
+.parsing[open] { padding-bottom:12px }
+.settings-hint, .settings-note { color:var(--ink-2); font-size:14px }
+.settings-note { display:none }
+.settings-hint { margin:20px 0; border-top:1px solid var(--line); padding-top:16px }
 .importer select, .dates input { margin-top:6px; font:inherit; font-weight:400; padding:10px 12px; border-radius:10px; border:1px solid #d5d9e7; color:#292c40; background:white; display:block; width:100%; min-height:44px; outline-offset:2px }
 .importer input:focus-visible, .importer select:focus-visible { outline:2px solid var(--accent) }
 .importer select:disabled, .dates input:disabled { background:#f8f9fc; color:var(--muted); opacity:1 }
 .dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
-.policy { margin:21px 0; padding-top:16px; border-top:1px solid var(--line) }
-.policy label, .confirm label { display:flex; margin-top:10px; font-weight:400; cursor:pointer }
+.policy { margin:0 0 16px; padding:0 16px 12px; background:var(--accent-soft); border-radius:var(--r-md) }
+.policy label, .confirm label { display:flex; min-height:44px; cursor:pointer }
+.policy p { margin-left:26px; font-size:13px; color:var(--ink-2) }
 .importer input[type=radio], .importer input[type=checkbox] { margin:0; width:17px; height:17px; flex:none; accent-color:var(--accent) }
 .preview-button { width:100%; margin-top:auto }
 .preview { margin-top:22px; scroll-margin-top:16px }
@@ -110,5 +116,11 @@
   .rows .kept,.rows .excluded { font-size:12px; padding:2px 3px }
   .sample { padding:12px; gap:8px }
   .sample span { text-wrap:balance }
+  .awaiting-file .settings > :is(fieldset, .settings-hint, .preview-button),
+  .importer:has(.awaiting-file) .preview { display:none }
+  .awaiting-file .settings-note { display:block }
+  .awaiting-file .settings h2 { margin-bottom:8px }
+  .policy { padding:8px 12px 12px }
+  .policy label { padding-bottom:6px }
   .primary { font-size:14px }
 }

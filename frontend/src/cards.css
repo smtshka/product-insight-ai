@@ -1,6 +1,10 @@
 .open-card { display:block; margin:14px 0; padding:10px 15px; border-radius:12px; background:#eeebff; color:#4c39bc; font-weight:600; text-align:left }
 .open-card:hover { background:#e2ddff }
-.research .edit-body { padding-top:14px }
+.editor.research { width:min(820px,94vw); scroll-padding:76px 0 106px }
+.research .edit-body { padding-top:12px }
+.research .edit-head, .research .edit-footer { padding-block:10px }
+.research .edit-head button, .research .edit-footer button { min-height:44px }
+.research .edit-head button { width:44px }
 .research .observation { background:var(--accent-soft); padding:12px 16px; border-radius:var(--r-md); margin:12px 0 }
 .research .observation b { color:#5140ae }
 .research .observation p { margin:4px 0 }
@@ -22,12 +26,21 @@
 .evidence-list details { margin-left:27px; font-size:13px }
 .evidence-list summary { color:var(--accent); cursor:pointer; width:fit-content }
 .research .edit-footer { flex-wrap:wrap }
-.research .edit-footer span { margin-right:auto; font-size:14px; color:#086551 }
+.card-feedback { flex:1 1 190px; color:var(--ink-2); font-size:14px }
+.card-feedback span { display:block; color:var(--manual) }
+.card-feedback:has(#card-hint:empty):not(:has(span)) { flex-basis:0 }
+.research-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:16px }
+.research-fields label { margin:0 }
+.research-fields textarea { margin-top:8px }
 .research .edit-footer [role=alert] { width:100%; color:#912841 }
 .research textarea { resize:vertical; min-height:60px }
 .research .conflict { margin-top:10px }
-@media (max-width:560px) {
-  .research .edit-footer span { width:100% }
+@media (max-width:760px) {
+  .research-fields { grid-template-columns:minmax(0,1fr); gap:12px }
+}
+@media (max-width:620px) {
+  .card-feedback { flex-basis:100% }
+  .editor.research { scroll-padding-bottom:146px }
   .research .edit-footer { gap:8px }
   .research .edit-footer button { font-size:14px }
 }

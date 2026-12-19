@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Run } from "./RunScreen";
 import { sources } from "./ReviewEditor";
 import "./cards.css";
@@ -23,6 +23,17 @@ function different(card: Card, form: Fields) {
   return form.hypothesis !== card.hypothesis || form.question !== card.question ||
     form.selected_review_ids.length !== card.selected_review_ids.length ||
     form.selected_review_ids.some(id => !card.selected_review_ids.includes(id));
+}
+
+function confirmationHint(card: Card, form: Fields, dirty: boolean, tooLong: boolean) {
+  if (tooLong) return "Сократите каждый текст до 500 символов.";
+  if (dirty && card.state === "verified") return "Сохранение изменений снимет подтверждение.";
+  if (dirty) return "Для подтверждения сначала сохраните черновик.";
+  if (card.state === "verified") return "";
+  if (card.evidence.length < 2) return "Для подтверждения нужны два разных отзыва в группе.";
+  if (form.selected_review_ids.length < 2) return "Выберите цитаты из двух разных отзывов.";
+  if (!form.hypothesis.trim() || !form.question.trim()) return "Заполните гипотезу и вопрос.";
+  return "";
 }
 
 export function ResearchCard({ run, issueId, close, reload }: {
@@ -67,12 +78,17 @@ export function ResearchCard({ run, issueId, close, reload }: {
     } finally { if (!signal?.aborted) setBusy(false); }
   }
 
-  useEffect(() => {
+  // Close while the dialog is still connected so native focus restoration works.
+  useLayoutEffect(() => {
     const node = dialog.current!;
-    const controller = new AbortController();
     node.showModal();
+    return () => node.close();
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
     void load(controller.signal);
-    return () => { controller.abort(); node.close(); };
+    return () => controller.abort();
   }, [url]);
 
   async function apply(action: "draft" | "verified" | "export") {
@@ -112,10 +128,10 @@ export function ResearchCard({ run, issueId, close, reload }: {
     finally { setBusy(false); }
   }
 
-  const dirty = card && form && different(card, form);
+  const dirty = !!(card && form && different(card, form));
   const ids = form?.selected_review_ids ?? [];
-  const ready = ids.length >= 2 && form?.hypothesis.trim() && form.question.trim();
-  const tooLong = form && [form.hypothesis, form.question].some(s => Array.from(s).length > 500);
+  const tooLong = !!form && [form.hypothesis, form.question].some(s => Array.from(s).length > 500);
+  const hint = card && form ? confirmationHint(card, form, dirty, tooLong) : "";
   function change(values: Partial<Fields>) {
     if (form) setForm({ ...form, ...values });
     setNotice("");
@@ -139,7 +155,7 @@ export function ResearchCard({ run, issueId, close, reload }: {
       </div>}
       <div className="observation">
         <b>Наблюдение</b>
-        <p>{card.observation}</p>
+        <p>{card.observation.replace(/(\d) %/g, "$1\u00a0%")}</p>
         <small>Разобрано {card.coverage.total_count} из {card.eligible_count} · Вручную {card.coverage.manual_count}</small>
         <p className="provenance">Числа рассчитаны программно. {card.mode === "demo"
           ? "Автоматические назначения в демо-режиме получены по правилам."
@@ -149,8 +165,7 @@ export function ResearchCard({ run, issueId, close, reload }: {
         Неполная автоматическая обработка · {card.coverage.machine_count} из {card.eligible_count}.
       </div>}
       <h3>Подтверждающие цитаты · {ids.length} из {card.evidence.length}</h3>
-      <p>{card.evidence.length < 2 ? "Для подтверждения нужны отзывы из двух разных строк." :
-        "Выберите хотя бы две цитаты. Проверьте их смысл по оригиналам."}</p>
+      <p>Проверьте смысл цитат по исходным отзывам.</p>
       <div className="evidence-list">
         {card.evidence.map(e => <div key={e.review_id}>
           <label><input type="checkbox" checked={ids.includes(e.review_id)} disabled={busy}
@@ -161,26 +176,33 @@ export function ResearchCard({ run, issueId, close, reload }: {
           <details><summary>Исходный отзыв</summary><p>{e.original_text}</p></details>
         </div>)}
       </div>
-      <label htmlFor="hypothesis">Исследовательская гипотеза</label>
-      <textarea id="hypothesis" rows={3} disabled={busy} value={form.hypothesis}
-        onChange={e => change({ hypothesis: e.target.value })}/>
-      <label htmlFor="question">Вопрос для исследования</label>
-      <textarea id="question" rows={2} disabled={busy} value={form.question} onChange={e => change({ question: e.target.value })}/>
-      <p>{tooLong ? "Сократите каждый текст до 500 символов." :
-        !form.hypothesis.trim() || !form.question.trim() ? "Для подтверждения заполните оба поля." :
-        dirty && card.state === "verified" ? "Сохранение изменений снимет подтверждение." :
-        dirty ? "Сохраните черновик перед подтверждением." : "Гипотезу предстоит проверить в исследовании."}</p>
+      <div className="research-fields">
+        <div>
+          <label htmlFor="hypothesis">Исследовательская гипотеза</label>
+          <textarea id="hypothesis" rows={3} disabled={busy} value={form.hypothesis}
+            onChange={e => change({ hypothesis: e.target.value })}/>
+        </div>
+        <div>
+          <label htmlFor="question">Вопрос для исследования</label>
+          <textarea id="question" rows={3} disabled={busy} value={form.question}
+            onChange={e => change({ question: e.target.value })}/>
+        </div>
+      </div>
+      <p>Гипотезу предстоит проверить в исследовании.</p>
     </div>}
     <div className="edit-footer">
       {error && <div role="alert">{error} <button className="link" onClick={() => load()}>Обновить</button></div>}
-      {busy ? <span role="status">Загрузка…</span> : notice && <span role="status">{notice}</span>}
+      <div className="card-feedback" role="status">
+        {busy ? "Загрузка…" : notice && <span>{notice}</span>}
+        <div id="card-hint">{!busy && hint}</div>
+      </div>
       {card && form && <>
         <button disabled={busy} onClick={close}>{dirty ? "Отмена" : "Закрыть"}</button>
-        {dirty ? <button className="primary" disabled={busy || tooLong} onClick={() => apply("draft")}>
+        {dirty ? <button className="primary" aria-describedby="card-hint" disabled={busy || tooLong} onClick={() => apply("draft")}>
           {conflict ? "Сохранить мой вариант" : "Сохранить черновик"}</button> :
           card.state === "verified" ? <button className="primary" disabled={busy} onClick={() => apply("export")}>
             Скачать TXT</button> :
-          <button className="primary" disabled={busy || !ready} onClick={() => apply("verified")}>
+          <button className="primary" aria-describedby="card-hint" disabled={busy || !!hint} onClick={() => apply("verified")}>
             Подтвердить</button>}
       </>}
     </div>

@@ -43,6 +43,16 @@ type Preview = { columns: string[]; delimiter: string | null; sheet: string | nu
   duplicate_count: number; fingerprint: string | null; rows: Row[]; can_confirm: boolean;
   examples: string[][] };
 type Step = "headers" | "preview" | "confirm";
+type Policy = "first_only" | "keep_all";
+const textHeaders = new Set(["отзыв", "отзывы", "текст отзыва", "комментарий", "комментарий клиента",
+  "text", "feedback", "review", "comment"]);
+
+function suggestedColumn(columns: string[]) {
+  if (columns.length === 1) return columns[0];
+  const matches = columns.filter(name => textHeaders.has(name.trim().toLowerCase().replace(/\s+/gu, " ")));
+  return matches.length === 1 ? matches[0] : "";
+}
+
 const labels = { empty: "Пустая строка", non_text: "Не текст", excluded_duplicate: "Копия" };
 const actions = { headers: "Читаем файл…", preview: "Проверяем строки…", confirm: "Сверяем файл…" };
 
@@ -50,6 +60,7 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
   const requestId = useRef("");
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<HTMLDivElement>(null);
+  const parsing = useRef<HTMLDetailsElement>(null);
   const [expires, setExpires] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<Step>();
@@ -58,7 +69,7 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
   const [result, setResult] = useState<Preview>();
   const [column, setColumn] = useState("");
   const [separator, setSeparator] = useState("");
-  const [policy, setPolicy] = useState("first_only");
+  const [policy, setPolicy] = useState<Policy>("first_only");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
   const [runId, setRunId] = useState("");
@@ -87,7 +98,7 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
 
   useEffect(() => { void session(); }, []);
 
-  async function submit(step: Step, source = file, delim = separator) {
+  async function submit(step: Step, source = file, delim = separator, nextPolicy = policy) {
     if (!source || busy || !expires) return;
     if (step !== "confirm") invalidate();
     setBusy(step);
@@ -98,7 +109,7 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
       if (delim) body.append("delimiter", delim);
       if (step !== "headers") {
         body.append("column", column);
-        body.append("duplicate_policy", policy);
+        body.append("duplicate_policy", nextPolicy);
         body.append("journey", "phone_transfer");
         if (from) body.append("period_from", from);
         if (to) body.append("period_to", to);
@@ -118,24 +129,28 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
         if (response.status === 401) setExpires("");
         if ([401, 404, 409].includes(response.status)) invalidate();
         const issue = data.error;
+        if (issue.field === "delimiter" && parsing.current) parsing.current.open = true;
         setError((issue.source_row ? "Строка " + issue.source_row + ". " : "") + issue.message);
         return;
       }
       if (step === "headers") {
         setMeta(data);
-        const headers = data.columns as string[];
-        setColumn(headers.find(name => /^(text|отзыв|отзывы|комментарий)$/i.test(name)) ??
-          (headers.length === 1 ? headers[0] : ""));
+        setColumn(suggestedColumn(data.columns));
       } else if (step === "confirm") {
         if (response.status !== 202 || !data.run_id) throw Error();
         setRunId(data.run_id);
         onStart(data.run_id);
       } else {
         setResult(data);
-        requestAnimationFrame(() => target.current?.scrollIntoView({
-          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
-          block: "start",
-        }));
+        requestAnimationFrame(() => {
+          const preview = target.current;
+          if (!preview || !preview.getClientRects().length) return;
+          preview.focus({ preventScroll: true });
+          preview.scrollIntoView({
+            behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+            block: "start",
+          });
+        });
       }
     } catch {
       setError("Не удалось получить ответ сервера. Проверьте подключение и повторите попытку.");
@@ -149,6 +164,7 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
     setColumn("");
     setMeta(undefined);
     setSeparator("");
+    setPolicy("first_only");
     setFrom(demo ? "2026-01-01" : "");
     setTo(demo ? "2026-01-31" : "");
     if (input.current) input.current.value = "";
@@ -180,7 +196,7 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
       <span className="session"><Glyph name="clock" />{expires ? "Сессия до " + expires : "Нет активной сессии"}</span>
     </div>
     {!result && problem}
-    <div className="setup">
+    <div className={file ? "setup" : "setup awaiting-file"}>
       <section className="panel">
         <h2><span>1</span>Файл с отзывами</h2>
         <input hidden ref={input} type="file" accept=".csv,.xlsx" aria-label="Загрузить файл"
@@ -191,14 +207,18 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
           </div>
           {meta && <p>{meta.row_count} записей · {meta.columns.length} столбцов{meta.sheet && " · Лист «" + meta.sheet + "»"}</p>}
           {meta?.warnings.map(w => <p key={w}>{w}</p>)}
-          {isCsv && <label>Разделитель CSV
-            <select value={separator} disabled={!!busy || !expires} onChange={e => {
-              const value = e.target.value;
-              setMeta(undefined); setColumn(""); setSeparator(value); void submit("headers", file, value);
-            }}>
-              <option value="">Автоматически</option><option value=",">Запятая</option><option value=";">Точка с запятой</option>
-            </select>
-          </label>}
+          {isCsv && <details className="parsing" ref={parsing}>
+            <summary>Параметры разбора</summary>
+            <label>Разделитель CSV
+              <select value={separator} disabled={!!busy || !expires} onChange={e => {
+                const value = e.target.value;
+                setMeta(undefined); setColumn(""); setSeparator(value); setPolicy("first_only");
+                void submit("headers", file, value);
+              }}>
+                <option value="">Автоматически</option><option value=",">Запятая</option><option value=";">Точка с запятой</option>
+              </select>
+            </label>
+          </details>}
           {!meta && !busy && expires && <button className="link" onClick={() => submit("headers")}>Повторить чтение</button>}
           {meta && column && <div className="snippet"><small>Пример из столбца</small>
             <p>{meta.examples.map(row => row[meta.columns.indexOf(column)]).find(Boolean) || "Нет примеров"}</p>
@@ -206,7 +226,7 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
         </div> : <>
           <button type="button" className="sample" disabled={!!busy || !expires} onClick={sample}>
             <Glyph name="table"/>
-            <span>Проверить на синтетическом примере<small>Переводы по номеру телефона · CSV</small></span>
+            <span>Попробовать на примере<small>Синтетические отзывы о переводах по номеру телефона · CSV</small></span>
             <Glyph name="arrow"/>
           </button>
           <button type="button" className={"drop" + (drag ? " over" : "")} disabled={!!busy || !expires}
@@ -227,11 +247,12 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
             Скачайте нужные карточки до окончания сессии.</p>
         )}
       </section>
-      <section className="panel">
+      <section className="panel settings">
         <h2><span>2</span>Настройки импорта</h2>
+        {!file && <p className="settings-note">Выберите файл или пример, чтобы указать столбец и период.</p>}
         <fieldset disabled={!meta || !!busy || !expires}>
           <label>Столбец с отзывами
-            <select value={column} onChange={e => { invalidate(); setColumn(e.target.value); }}>
+            <select value={column} onChange={e => { invalidate(); setPolicy("first_only"); setColumn(e.target.value); }}>
               <option value="">{meta ? "Выберите столбец" : "Сначала выберите файл"}</option>
               {meta?.columns.map(name => <option key={name}>{name}</option>)}
             </select>
@@ -241,27 +262,34 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
             <label>Конец периода<input type="date" value={to} onChange={e => {invalidate(); setTo(e.target.value);}} /></label>
           </div>
         </fieldset>
-        <div className="policy">
-          <strong>Совпадающие отзывы</strong>
-          {["first_only", "keep_all"].map((item, index) => <label key={item}>
-            <input type="radio" name="policy" value={item} disabled={!!busy || !expires} checked={policy === item}
-              onChange={() => {invalidate(); setPolicy(item);}}/>
-            {index ? "Учитывать все строки" : "Учитывать только первый отзыв"}
-          </label>)}
-        </div>
+        <p className="settings-hint">{meta && !column ? "Выберите столбец с текстом отзыва." :
+          "Если найдутся дубликаты, в предпросмотре можно выбрать, как их учитывать."}</p>
         <button className="primary preview-button" disabled={!meta || !column || !!busy || !expires}
           onClick={() => submit("preview")}>Предпросмотр <Glyph name="arrow"/></button>
       </section>
     </div>
     {busy && <p className="progress" role="status">{actions[busy]}</p>}
-    <div className="panel preview" ref={target}>
-      <h2><span>3</span>Предпросмотр</h2>
+    <div className="panel preview" ref={target} tabIndex={-1} role="region" aria-labelledby="preview-title">
+      <h2 id="preview-title"><span>3</span>Предпросмотр</h2>
       {!result ? <div className="empty"><Glyph name="table"/>Здесь появятся исходные строки и результаты проверки файла.</div> :
         <>
           <div className="counts">
             {[["Всего строк",result.row_count],["Пригодно",result.eligible_count],["Дубликатов",result.duplicate_count],["Исключено",result.excluded_count]].map(([name,value]) =>
               <div key={name}><small>{name}</small><b>{value}</b></div>)}
           </div>
+          {result.duplicate_count > 0 && <div className="policy">
+            <label>
+              <input type="checkbox" checked={policy === "keep_all"} disabled={!!busy || !expires || !!runId}
+                onChange={e => {
+                  const next = e.target.checked ? "keep_all" : "first_only";
+                  setPolicy(next);
+                  void submit("preview", file, separator, next);
+                }}/>
+              Учитывать копии как отдельные отзывы
+            </label>
+            <p>{policy === "first_only" ? "Из совпадающих отзывов учтён только первый." :
+              "Каждая копия входит в число пригодных отзывов и влияет на доли групп."}</p>
+          </div>}
           <div className="rows">
             <table><thead><tr><th>№</th><th>Исходный отзыв</th><th>Решение</th></tr></thead>
               <tbody>{result.rows.map(row => <tr key={row.source_row}>
