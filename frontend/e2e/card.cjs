@@ -2,8 +2,8 @@ const assert = require("node:assert/strict");
 const path = require("node:path");
 const { chromium } = require("playwright");
 
-const url = new URL(process.env.APP_URL || "http://127.0.0.1:8000/");
-assert(["127.0.0.1", "localhost"].includes(url.hostname), "Local demo only");
+const { url, preflight } = require("./target.cjs");
+
 const group = "Непонятен статус перевода";
 const hypothesis = "Возможно, участники ищут статус сразу после отправки.";
 const question = "Как вы узнаёте, что перевод дошёл?";
@@ -26,6 +26,7 @@ async function fromHistory(page) {
 
 async function test(browser) {
   const context = await browser.newContext({ viewport: { width: 1366, height: 960 } });
+  await preflight(context);
   const errors = [];
   context.on("page", p => {
     p.setDefaultTimeout(15000);

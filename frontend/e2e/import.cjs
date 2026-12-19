@@ -4,8 +4,8 @@ const { existsSync } = require("node:fs");
 const path = require("node:path");
 const { chromium } = require("playwright");
 
-const url = new URL(process.env.APP_URL || "http://127.0.0.1:8000/");
-assert(["127.0.0.1", "localhost"].includes(url.hostname), "Local demo only");
+const { url, preflight } = require("./target.cjs");
+
 const group = "Непонятен статус перевода";
 const quote = "Что в итоге с деньгами?";
 const rows = [
@@ -42,6 +42,7 @@ sys.stdout.buffer.write(out.getvalue())
 
 async function check(browser, format) {
   const context = await browser.newContext({ serviceWorkers: "block" });
+  await preflight(context);
   const errors = [];
   let starts = 0;
   await context.route("**/*", route => {

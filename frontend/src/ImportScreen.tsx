@@ -212,6 +212,11 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
           </button>
         </>}
         <p className="notice"><Glyph name="shield"/>Используйте только синтетические отзывы без персональных данных.</p>
+        {window.location.hostname.endsWith(".onrender.com") && (
+          <p className="notice"><Glyph name="clock"/>После простоя запуск может занять около минуты.
+            Сессия действует 24 часа. Демо-база доступна 30 дней с момента её создания.
+            Скачайте нужные карточки до окончания сессии.</p>
+        )}
       </section>
       <section className="panel">
         <h2><span>2</span>Настройки импорта</h2>

@@ -1,0 +1,28 @@
+# Manual sync from the approved private repository. No shared environment group.
+services:
+  - type: web
+    name: product-insight-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    autoDeployTrigger: 'off'
+    dockerCommand: python -m backend.public
+    healthCheckPath: /health/ready
+    envVars:
+      - key: APP_MODE
+        value: demo
+      - key: SESSION_TTL_HOURS
+        value: "24"
+      - key: PGSSLMODE
+        value: require
+      - key: DATABASE_URL
+        fromDatabase:
+          name: product-insight-demo-db
+          property: connectionString
+
+databases:
+  - name: product-insight-demo-db
+    plan: free
+    region: frankfurt
+    postgresMajorVersion: "17"
+    ipAllowList: []
