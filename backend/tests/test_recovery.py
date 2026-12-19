@@ -3,8 +3,11 @@
 import os
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from decimal import Decimal
 from hashlib import sha256
+from threading import Event
+from time import monotonic, sleep
 from uuid import uuid4
 
 import httpx
@@ -294,6 +297,84 @@ def test_h03_h04_cleanup_during_generation(scenario, received, hours, monkeypatc
         assert not budget.finish(db, batch, reply)
         assert counters(db) == [(1, 0, 1029 if received else 0, int(not received))]
         assert reconcile.status(db)["unresolved"] == int(not received)
+        assert len(requests) == 1
+    scenario(case, provider)
+
+
+def compete_for_hold(db, first, second):
+    """Release the first transaction only after PostgreSQL sees the second waiting."""
+    locked, release = Event(), Event()
+    holder = []
+
+    def pause(conn, cursor, statement, params, context, many):
+        if "FROM usage_hold FOR UPDATE" in statement and not holder:
+            holder.append(conn.connection.driver_connection.info.backend_pid)
+            locked.set()
+            assert release.wait(10), "observer did not release the first transaction"
+
+    event.listen(db, "after_cursor_execute", pause)
+    try:
+        with db.connect() as observer, ThreadPoolExecutor(max_workers=2) as pool:
+            one = pool.submit(first)
+            try:
+                assert locked.wait(5)
+                two = pool.submit(second)
+                deadline = monotonic() + 2
+                while not observer.scalar(text("""
+                    SELECT EXISTS (SELECT FROM pg_locks
+                                   WHERE NOT granted AND :pid = ANY(pg_blocking_pids(pid)))
+                """), {"pid": holder[0]}):
+                    assert monotonic() < deadline, "no competing transaction observed"
+                    sleep(0.01)
+            finally:
+                release.set()
+            return one.result(), two.result()
+    finally:
+        event.remove(db, "after_cursor_execute", pause)
+
+
+@pytest.mark.parametrize("recovery_first", [False, True], ids=["finish-first", "recover-first"])
+def test_expired_finish_vs_recovery(scenario, monkeypatch, recovery_first):
+    provider, requests = setup(response())
+
+    async def case(a, b, db):
+        await start(a)
+        batch = worker.claim(db, provider)
+        yesterday = query(db, "SELECT (now() AT TIME ZONE 'UTC')::date-1")[0][0]
+        with monkeypatch.context() as m:
+            m.setattr(budget, "reservation_day", lambda conn: yesterday)
+            assert budget.reserve(db, batch, provider)
+        assert budget.dispatch(db, batch, provider)
+        reply = provider.generate(batch, provider.payload(batch))
+        expire(db)
+
+        def finish():
+            return budget.finish(db, batch, reply)
+
+        def recover():
+            return worker.recover(db, provider)
+
+        if recovery_first:
+            _, accepted = compete_for_hold(db, recover, finish)
+        else:
+            accepted, _ = compete_for_hold(db, finish, recover)
+        assert accepted is False
+        expected = [(1, 0, 1029, int(recovery_first))]
+        assert counters(db) == expected
+        assert reconcile.status(db)["unresolved"] == int(recovery_first)
+        before = query(db, "SELECT revision,used_calls,reserved_calls,confirmed_tokens FROM runs")
+        assert before[0][1:] == (1, 0, 1029)
+        assert finish() is False
+        recover()
+        assert query(db, "SELECT revision,used_calls,reserved_calls,confirmed_tokens FROM runs") == before
+        assert query(db, "SELECT state,error_type FROM calls") == [("closed", "lease_expired")]
+        assert query(db, "SELECT DISTINCT status,validated_output FROM reviews") == [("failed", None)]
+        assert not query(db, "SELECT * FROM review_issues")
+        if recovery_first:
+            assert reconcile.resolve(db, batch.claim_id, Decimal(1), 1029, checked=True) == "resolved"
+            assert reconcile.status(db)["review_required"]
+        assert query(db, "SELECT day_utc FROM daily_usage") == [(yesterday,)]
+        assert counters(db) == expected
         assert len(requests) == 1
     scenario(case, provider)
 

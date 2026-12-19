@@ -268,5 +268,6 @@ async function keyboardAndCard(browser) {
     await duplicates(browser);
     await restoreFirstOnly(browser);
     await keyboardAndCard(browser);
+    await require("./poll.cjs")(browser, open);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

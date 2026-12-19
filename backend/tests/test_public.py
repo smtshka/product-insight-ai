@@ -6,10 +6,12 @@ from contextlib import asynccontextmanager
 import httpx
 import pytest
 from sqlalchemy import URL, text
+from sqlalchemy.exc import SQLAlchemyError
 
 from backend import public
 from backend.app import worker
 from backend.app.import_api import MAX_BODY
+from backend.tests.test_diagnostics import events
 from backend.tests.test_runs import start
 from backend.tests.test_sessions import ORIGIN, PREVIEW, RUNS, SESSION, scenario, send
 
@@ -100,7 +102,7 @@ def test_public_https_and_ownership(scenario, monkeypatch):
 
 
 @requires_db
-def test_public_limits_and_safe_errors(scenario, monkeypatch):
+def test_public_limits_and_safe_errors(scenario, monkeypatch, events):
     async def case(_, __, db):
         async with clients(db) as (a, b):
             await a.get(SESSION)
@@ -120,6 +122,14 @@ def test_public_limits_and_safe_errors(scenario, monkeypatch):
             error = await send(b)
             assert error.status_code == 500 and error.json()["error"]["code"] == "internal_error"
             assert "untrusted" not in error.text and "ValueError" not in error.text
+
+            def unavailable(_):
+                raise SQLAlchemyError("synthetic-marker")
+
+            monkeypatch.setattr(public, "storage_full", unavailable)
+            error = await send(b)
+            assert error.status_code == 503 and "synthetic-marker" not in error.text
+            assert events() == [("http", "request_internal_error"), ("http", "request_database_unavailable")]
             monkeypatch.setitem(public.LIMITS, "session", 2)
             b.cookies.clear()
             blocked = await b.get(SESSION, headers={"X-Forwarded-For": "192.0.2.1"})

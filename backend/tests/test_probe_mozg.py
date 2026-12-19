@@ -1,4 +1,5 @@
 import json
+import logging
 import sys
 from decimal import Decimal
 
@@ -199,8 +200,13 @@ def test_rejects_unexpected_result(model, row, reply, failure):
 
 def test_cli_hides_unrecognized_arguments(monkeypatch, capsys):
     monkeypatch.setattr(sys, "argv", ["probe", "--key", MARKER])
-    with pytest.raises(SystemExit) as exc:
-        probe.main()
+    # The standalone CLI disables logging for its process, shared here by pytest.
+    previous = logging.root.manager.disable
+    try:
+        with pytest.raises(SystemExit) as exc:
+            probe.main()
+    finally:
+        logging.disable(previous)
     assert exc.value.code == 2
     assert MARKER not in capsys.readouterr().err
 

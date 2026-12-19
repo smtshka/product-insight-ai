@@ -45,9 +45,33 @@ const created = (r: Entry) => new Date(r.created_at).toLocaleString("ru-RU", {
 
 class StaleResponse extends Error {}
 class AccessError extends Error {}
+class RateLimitError extends Error {}
+
+// The public API shares a limit across screens. Only the deadline survives navigation.
+let retryAt = 0;
+const limitMessage = "Слишком много запросов. Обновление продолжится автоматически после паузы.";
+
+function retryDelay(headers: Headers) {
+  const value = headers.get("Retry-After")?.trim() ?? "";
+  if (/^\d+$/.test(value)) {
+    const ms = Number(value) * 1000;
+    if (Number.isSafeInteger(ms)) return Math.max(2000, ms);
+  } else {
+    const date = new Date(value);
+    if (Number.isFinite(date.getTime()) && date.toUTCString() === value) {
+      const serverTime = Date.parse(headers.get("Date") ?? "");
+      return Math.max(2000, date.getTime() - (Number.isFinite(serverTime) ? serverTime : Date.now()));
+    }
+  }
+  return 60000; // Public sliding window, including absent or malformed headers.
+}
 
 async function get<T,>(url: string, signal: AbortSignal): Promise<T> {
   const response = await fetch("/api/v1/runs" + url, { signal, cache: "no-store" });
+  if (response.status === 429 && !signal.aborted) {
+    retryAt = Math.max(retryAt, performance.now() + retryDelay(response.headers));
+    throw new RateLimitError();
+  }
   if (response.status === 401) throw new AccessError("Сессия истекла. Обновите страницу для нового импорта.");
   if (response.status === 404) throw new AccessError("Запуск недоступен в этой сессии.");
   if (!response.ok) throw Error();
@@ -61,10 +85,18 @@ function usePolling<T>(read: (signal: AbortSignal) => Promise<T>, more: (data: T
   useEffect(() => {
     let closed = false;
     let timer: number;
-    let request: AbortController;
+    let request: AbortController | undefined;
+    function waitForLimit() {
+      const remaining = retryAt - performance.now();
+      if (remaining <= 0) return false;
+      setError(limitMessage);
+      timer = window.setTimeout(poll, Math.min(Math.ceil(remaining), 2_147_483_647));
+      return true;
+    }
     async function poll() {
+      if (closed || waitForLimit()) return;
       request = new AbortController();
-      const timeout = window.setTimeout(() => request.abort(), 10000);
+      const timeout = window.setTimeout(() => request?.abort(), 10000);
       try {
         const next = await read(request.signal);
         if (closed) return;
@@ -78,12 +110,15 @@ function usePolling<T>(read: (signal: AbortSignal) => Promise<T>, more: (data: T
           setError(e.message);
           return;
         }
-        if (!(e instanceof StaleResponse)) setError("Нет связи с сервером. Повторяем запрос каждые 2 секунды.");
+        if (waitForLimit()) return;
+        if (!(e instanceof StaleResponse || e instanceof RateLimitError)) {
+          setError("Нет связи с сервером. Повторяем запрос каждые 2 секунды.");
+        }
       } finally { clearTimeout(timeout); }
       timer = window.setTimeout(poll, 2000);
     }
     void poll();
-    return () => { closed = true; request.abort(); clearTimeout(timer); };
+    return () => { closed = true; request?.abort(); clearTimeout(timer); };
   }, [refresh]);
   return { data, error, setData };
 }
@@ -184,11 +219,16 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
   const { data, error, setData } = usePolling<Report>(async signal => {
     const run = await get<Run>("/" + id, signal);
     if (run.run_id !== id || run.revision < floor.current) throw new StaleResponse();
-    const [rows, edits] = await Promise.all([
+    // Let both requests settle before scheduling a retry, respecting the longer 429.
+    const [rowResult, editResult] = await Promise.allSettled([
       get<{ items: Review[]; revision: number }>("/" + id + "/reviews", signal),
       active(run) ? undefined : get<{ items: Edit[]; revision: number }>("/" + id + "/edits", signal),
     ]);
     if (signal.aborted) throw new StaleResponse();
+    if (rowResult.status === "rejected") throw rowResult.reason;
+    if (editResult.status === "rejected") throw editResult.reason;
+    const rows = rowResult.value;
+    const edits = editResult.value;
     floor.current = Math.max(floor.current, run.revision, rows.revision, edits?.revision ?? 0);
     if (run.revision !== floor.current || rows.revision !== run.revision ||
       (edits && edits.revision !== run.revision)) throw new StaleResponse();

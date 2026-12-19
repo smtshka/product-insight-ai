@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from backend import diagnostics
 from backend.app import main, worker
 from backend.app.catalog import read_taxonomy
 from backend.app.database import make_engine
@@ -116,8 +117,10 @@ def public_app(host, engine=None, *, workers=True):
         try:
             response = await dispatch(request, call_next)
         except SQLAlchemyError:
+            diagnostics.log.warning("request_database_unavailable")
             response = refusal(503, "database_unavailable", "База данных временно недоступна.")
         except Exception:
+            diagnostics.log.error("request_internal_error")
             response = refusal(500, "internal_error", "Не удалось выполнить запрос.")
         response.headers.update({
             "Cache-Control": "no-store",
@@ -138,14 +141,25 @@ def bootstrap():
     try:
         prepare(db, read_taxonomy())
         # Free instances can sleep before the hourly cleanup ever runs.
-        worker.recover(db)
-        main.delete_expired(db)
+        try:
+            worker.recover(db)
+        except Exception:
+            diagnostics.log.error("startup_recovery_failed")
+            raise
+        diagnostics.log.info("startup_recovery_complete")
+        try:
+            main.delete_expired(db)
+        except Exception:
+            diagnostics.log.error("startup_cleanup_failed")
+            raise
+        diagnostics.log.info("startup_cleanup_complete")
     finally:
         db.dispose()
     return public_app(host)
 
 
 if __name__ == "__main__":
+    diagnostics.configure(worker.log)
     try:
         application = bootstrap()
         port = int(os.getenv("PORT", "10000"))
