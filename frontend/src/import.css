@@ -9,27 +9,36 @@
 .tabs button:hover, .tabs button[aria-pressed=true] { color:var(--accent); background:#f0eeff }
 .tabs svg, .session svg, .notice svg, .primary svg { width:18px; height:18px }
 .importer { padding-bottom: 48px; font-size:15px }
-.importer .heading { margin-top: 30px }
-.session { color:var(--muted); font-size:14px }
-.setup { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:22px }
-.panel { padding:24px 28px; border: 1px solid var(--line); background:white; border-radius:20px; box-shadow:0 3px 6px #23234004; min-width:0 }
+.importer .heading { margin-top:32px; align-items:flex-start }
+.importer h1 { font-size:clamp(27px, 3vw, 34px) }
+.importer .heading p { color:var(--ink-2); max-width:720px; margin-top:8px; text-wrap:pretty }
+.session { color:var(--muted); font-size:13px; flex:none; margin-top:8px }
+.setup { display:grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap:24px }
+.panel { padding:24px; border:1px solid var(--line); background:var(--surface); border-radius:var(--r-lg); box-shadow:var(--panel-shadow); min-width:0 }
 .setup .panel { display:flex; flex-direction:column }
-.importer h2 { font-size:20px; margin:0 0 20px; letter-spacing:-.02em; gap:12px }
-.importer h2 span { display:grid; place-items:center; border-radius:9px; color:var(--accent); background:#efedff; width:30px; height:30px; font-size:16px }
-.drop { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; border:1.5px dashed #b5aaf8; border-radius:15px; background:#f9f8ff; padding:16px 8px; min-height:228px }
+.importer h2 { font-size:21px; margin:0 0 16px; letter-spacing:-.02em; gap:12px }
+.importer h2 span { display:grid; place-items:center; border-radius:var(--r-sm); color:var(--accent); background:var(--accent-soft); width:30px; height:30px; font-size:15px }
+.drop { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; border:1px dashed #948abf; border-radius:var(--r-md); background:#fafaff; padding:16px 8px; min-height:196px }
 .drop > * { pointer-events:none }
 .drop:hover, .drop.over { background:#f1eeff; border-color:var(--accent) }
-.drop .sheets { width:128px; height:80px; margin-bottom:8px }
-.drop strong { font-size:18px; letter-spacing:-.02em }
-.drop small, .snippet small { color:var(--muted); font-size:14px; margin:3px 0 16px }
+.drop .sheets { width:92px; height:56px; margin-bottom:8px }
+.drop strong { font-size:17px; letter-spacing:-.02em }
+.drop small, .snippet small { color:var(--ink-2); font-size:13px; margin:4px 0 12px }
 .primary { justify-content:center; background:var(--accent); color:white; padding:11px 20px; border-radius:10px; font-weight:600; min-height:44px }
 .primary:not(:disabled):hover, .drop:hover .primary { background:#4736bd }
 .importer button:disabled { cursor:not-allowed; opacity:.6 }
 .primary:disabled { background:#e9e9f4; color:#646781; opacity:1!important }
-.sample, .link { color:var(--accent); font-weight:600; font-size:14px; padding:15px 0; justify-content:center }
-.sample:hover, .link:hover { text-decoration:underline }
-.sample svg:last-child { width:16px }
-.notice { color:var(--muted); font-size:13px; align-items:flex-start }
+.link { color:var(--accent); font-weight:600; font-size:14px; padding:15px 0; justify-content:center }
+.link:hover { text-decoration:underline }
+.sample {
+  color:var(--accent); font-weight:600; font-size:15px; text-align:left;
+  padding:12px 16px; min-height:44px; margin-bottom:16px; gap:12px;
+  background:var(--accent-soft); border:1px solid #cfc8fa; border-radius:var(--r-md);
+}
+.sample:not(:disabled):hover { border-color:var(--accent); background:#e8e4ff }
+.sample small { display:block; font-size:13px; font-weight:400; color:var(--ink-2); margin-top:2px }
+.sample svg:last-child { margin-left:auto }
+.notice { color:var(--ink-2); font-size:13px; align-items:flex-start; margin-top:12px }
 .selected-file { flex:1; padding-bottom:18px; overflow-wrap:anywhere }
 .file-row { border-radius:12px; padding:12px; background:#f3f1ff; color:#4937bc }
 .file-row button { display:flex; color:inherit; margin-left:auto; padding:6px; border-radius:6px }
@@ -41,7 +50,7 @@
 .importer fieldset { display:grid; gap:16px; border:0; padding:0; margin:0; min-width:0 }
 .importer label, .policy strong { display:block; min-width:0; font-size:14px; font-weight:600 }
 .importer select, .dates input { margin-top:6px; font:inherit; font-weight:400; padding:10px 12px; border-radius:10px; border:1px solid #d5d9e7; color:#292c40; background:white; display:block; width:100%; min-height:44px; outline-offset:2px }
-.importer input:focus-visible, .importer select:focus-visible { outline:2px solid #9487ff }
+.importer input:focus-visible, .importer select:focus-visible { outline:2px solid var(--accent) }
 .importer select:disabled, .dates input:disabled { background:#f8f9fc; color:var(--muted); opacity:1 }
 .dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
 .policy { margin:21px 0; padding-top:16px; border-top:1px solid var(--line) }
@@ -99,7 +108,7 @@
   .rows th:last-child { width:34% }
   .rows th,.rows td { padding:8px 5px; font-size:13px }
   .rows .kept,.rows .excluded { font-size:12px; padding:2px 3px }
-  .sample { font-size:13px; gap:5px }
-  .drop small { font-size:12px }
+  .sample { padding:12px; gap:8px }
+  .sample span { text-wrap:balance }
   .primary { font-size:14px }
 }

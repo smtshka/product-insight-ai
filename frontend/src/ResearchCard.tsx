@@ -9,6 +9,7 @@ type Evidence = {
 };
 type Fields = { hypothesis: string; question: string; selected_review_ids: string[] };
 type Card = Fields & {
+  mode: "demo" | "live";
   title: string; state: "draft" | "verified"; revision: number; observation: string;
   evidence: Evidence[]; coverage: Run["coverage"]; eligible_count: number;
 };
@@ -127,7 +128,7 @@ export function ResearchCard({ run, issueId, close, reload }: {
       <button aria-label="Закрыть" disabled={busy} onClick={close}>×</button>
     </div>
     {card && form && <div className="edit-body">
-      <small>Демо-режим · Версия {card.revision} · {card.state === "verified" ? "Подтверждена" : "Черновик"}</small>
+      <small>{card.mode === "demo" ? "Демо-режим" : "Live · Модель"} · Версия {card.revision} · {card.state === "verified" ? "Подтверждена" : "Черновик"}</small>
       {conflict && <div className="conflict" role="alert">
         Данные изменились. В полях сохранён ваш вариант. Проверьте выбор цитат заново.
         <p>Сейчас сохранено · {card.hypothesis} · {card.question}</p>
@@ -140,6 +141,9 @@ export function ResearchCard({ run, issueId, close, reload }: {
         <b>Наблюдение</b>
         <p>{card.observation}</p>
         <small>Разобрано {card.coverage.total_count} из {card.eligible_count} · Вручную {card.coverage.manual_count}</small>
+        <p className="provenance">Числа рассчитаны программно. {card.mode === "demo"
+          ? "Автоматические назначения в демо-режиме получены по правилам."
+          : "Автоматические назначения и цитаты предложены моделью."}</p>
       </div>
       {card.coverage.machine_count < card.eligible_count && <div className="conflict">
         Неполная автоматическая обработка · {card.coverage.machine_count} из {card.eligible_count}.
@@ -152,7 +156,7 @@ export function ResearchCard({ run, issueId, close, reload }: {
           <label><input type="checkbox" checked={ids.includes(e.review_id)} disabled={busy}
             onChange={event => change({ selected_review_ids: event.target.checked ?
               [...ids, e.review_id] : ids.filter(id => id !== e.review_id) })}/>
-            <span>«{e.quote}»<small>Строка № {e.source_row} · {sources[e.source]}</small></span>
+            <span>«{e.quote}»<small data-source={e.source}>Строка № {e.source_row} · {sources[e.source]}</small></span>
           </label>
           <details><summary>Исходный отзыв</summary><p>{e.original_text}</p></details>
         </div>)}

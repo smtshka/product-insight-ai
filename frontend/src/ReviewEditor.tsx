@@ -15,6 +15,12 @@ export type Result = { revision: number; summary: Run; review: Review; affected_
 
 const title = (issues: Issue[], id: string) => issues.find(issue => issue.issue_id === id)?.title;
 
+export function reasonLabel({ reason, problems }: Decision) {
+  if (!reason) return null;
+  if (!problems.length) return reasons[reason];
+  return reason === "outside_taxonomy" ? "Ещё одна жалоба вне справочника" : "Ещё одна жалоба неоднозначна";
+}
+
 function DecisionView({ state, issues }: { state: RecordState; issues: Issue[] }) {
   if ("title" in state) return <div className="decision">
     <b>{state.state === "verified" ? "Подтверждена" : "Черновик"}</b>
@@ -26,7 +32,7 @@ function DecisionView({ state, issues }: { state: RecordState; issues: Issue[] }
       <b>{title(issues, p.issue_id)}</b> · {sources[p.source]}
       <p>«{p.quote}» <small>Символы {p.start+1}–{p.end}</small></p>
     </div>)}
-    {state.reason && <span>{reasons[state.reason]}</span>}
+    {state.reason && <span>{reasonLabel(state)}</span>}
     {!state.reason && !state.problems.length && "Без решения"}
     {state.affected_cards?.map(card => <small key={card.issue_id}>
       {title(issues, card.issue_id)} · {card.state === "verified" ? "подтверждена" : "черновик"}
@@ -134,7 +140,8 @@ export function ReviewEditor({ initial, current, version, run, cancel, saved, re
     const existing = current.problems.find(p => p.issue_id === id && p.start === start && p.end === end);
     const next: Problem = existing ?? { issue_id: id, start, end, quote, source: "manual" };
     setProblems(prev => [...prev.filter(p => p.issue_id !== id), next]);
-    if (reason === "no_complaint") setReason(null);
+    // The reason for an empty decision is not evidence of another complaint.
+    if (!problems.length) setReason(null);
     setKey("");
     setError("");
   }

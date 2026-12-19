@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { EditLog, ReviewEditor, reasons, sources as origins } from "./ReviewEditor";
+import { EditLog, ReviewEditor, reasonLabel, sources as origins } from "./ReviewEditor";
 import type { Decision, Edit, Result } from "./ReviewEditor";
 import "./edits.css";
 import { ResearchCard } from "./ResearchCard";
@@ -144,7 +144,7 @@ function Source({ row, issues, selected, edit }: {
           <strong>{issues.find(i => i.issue_id === p.issue_id)?.title}</strong> · {origins[p.source]}
           <span>«{p.quote}»</span>
         </div>)}
-        {row.reason && <span className={row.needs_review ? "excluded" : "neutral"}>{reasons[row.reason]}</span>}
+        {row.reason && <span className={row.needs_review ? "excluded" : "neutral"}>{reasonLabel(row)}</span>}
         {row.status !== "succeeded" && <span className="excluded">{statuses[row.status]}
           {row.error_type && " · " + (failures[row.error_type] ?? "Сбой автоматического этапа")}
           {row.status === "invalid" && (row.exclusion_reason === "non_text" ? " · Не текст" : " · Пустая строка")}</span>}

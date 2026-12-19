@@ -132,7 +132,10 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
         onStart(data.run_id);
       } else {
         setResult(data);
-        requestAnimationFrame(() => target.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+        requestAnimationFrame(() => target.current?.scrollIntoView({
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+          block: "start",
+        }));
       }
     } catch {
       setError("Не удалось получить ответ сервера. Проверьте подключение и повторите попытку.");
@@ -169,7 +172,11 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
   </div>;
   return <div className="importer">
     <div className="heading">
-      <div><h1>Импорт отзывов</h1><p>Переводы по номеру телефона</p></div>
+      <div>
+        <h1>Импорт отзывов</h1>
+        <p>Найдите повторяющиеся проблемы в отзывах о переводах, проверьте исходные цитаты
+          и подготовьте карточки для исследования.</p>
+      </div>
       <span className="session"><Glyph name="clock" />{expires ? "Сессия до " + expires : "Нет активной сессии"}</span>
     </div>
     {!result && problem}
@@ -197,6 +204,11 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
             <p>{meta.examples.map(row => row[meta.columns.indexOf(column)]).find(Boolean) || "Нет примеров"}</p>
           </div>}
         </div> : <>
+          <button type="button" className="sample" disabled={!!busy || !expires} onClick={sample}>
+            <Glyph name="table"/>
+            <span>Проверить на синтетическом примере<small>Переводы по номеру телефона · CSV</small></span>
+            <Glyph name="arrow"/>
+          </button>
           <button type="button" className={"drop" + (drag ? " over" : "")} disabled={!!busy || !expires}
             onClick={() => input.current?.click()} onDragOver={e => { e.preventDefault(); setDrag(true); }}
             onDragLeave={() => setDrag(false)} onDrop={e => {
@@ -206,9 +218,6 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
             }}>
             <Sheets/><strong>Перетащите файл сюда</strong><small>CSV или XLSX · до 5 МиБ · до 500 записей</small>
             <span className="primary"><Glyph name="upload"/>Выбрать файл</span>
-          </button>
-          <button className="sample" disabled={!!busy || !expires} onClick={sample}>
-            <Glyph name="table"/>Проверить на синтетическом примере<Glyph name="arrow"/>
           </button>
         </>}
         <p className="notice"><Glyph name="shield"/>Используйте только синтетические отзывы без персональных данных.</p>
