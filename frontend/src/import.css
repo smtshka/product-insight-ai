@@ -24,8 +24,8 @@
 .drop .sheets { width:92px; height:56px; margin-bottom:8px }
 .drop strong { font-size:17px; letter-spacing:-.02em }
 .drop small, .snippet small { color:var(--ink-2); font-size:13px; margin:4px 0 12px }
-.primary { justify-content:center; background:var(--accent); color:white; padding:11px 20px; border-radius:10px; font-weight:600; min-height:44px }
-.primary:not(:disabled):hover, .drop:hover .primary { background:#4736bd }
+.primary { justify-content:center; background:var(--accent); color:white; padding:11px 20px; border-radius:var(--r-sm); font-weight:600; min-height:var(--control-height) }
+.primary:not(:disabled):hover, .drop:hover .primary { background:var(--accent-hover) }
 .importer button:disabled { cursor:not-allowed; opacity:.6 }
 .primary:disabled { background:#e9e9f4; color:#646781; opacity:1!important }
 .link { color:var(--accent); font-weight:600; font-size:14px; padding:15px 0; justify-content:center }
@@ -54,7 +54,7 @@
 .settings-hint, .settings-note { color:var(--ink-2); font-size:14px }
 .settings-note { display:none }
 .settings-hint { margin:20px 0; border-top:1px solid var(--line); padding-top:16px }
-.importer select, .dates input { margin-top:6px; font:inherit; font-weight:400; padding:10px 12px; border-radius:10px; border:1px solid #d5d9e7; color:#292c40; background:white; display:block; width:100%; min-height:44px; outline-offset:2px }
+.importer select, .dates input { margin-top:6px; font:inherit; font-weight:400; padding:10px 12px; border-radius:10px; border:1px solid var(--field-line); color:#292c40; background:white; display:block; width:100%; min-height:var(--control-height); outline-offset:2px }
 .importer input:focus-visible, .importer select:focus-visible { outline:2px solid var(--accent) }
 .importer select:disabled, .dates input:disabled { background:#f8f9fc; color:var(--muted); opacity:1 }
 .dates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
@@ -70,17 +70,17 @@
 .counts small { font-size:14px }
 .counts b { font-size:23px }
 .counts div:nth-child(2) { background:#ecf9f5; color:#08604a }
-.rows { max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:12px }
+.rows { max-height:420px; overflow:auto; border:1px solid var(--line); border-radius:var(--r-md) }
 .rows table { width:100%; border-spacing:0; text-align:left; font-size:14px; table-layout:fixed }
-.rows th { position:sticky; top:0; background:#f5f6fb; font-weight:600; color:var(--muted) }
+.rows th { position:sticky; top:0; background:var(--bg); font-weight:600; color:var(--muted) }
 .rows th, .rows td { padding:11px 15px; overflow-wrap:anywhere }
 .rows th:first-child { width:65px }
 .rows th:last-child { width:30% }
 .rows td { border-top:1px solid var(--line) }
 .rows td:nth-child(2) { white-space:pre-wrap }
 .rows em { color:var(--muted) }
-.excluded, .kept { font-size:13px; border-radius:6px; padding:3px 7px; display:inline-block; color:#096249; background:#ecf9f5 }
-.excluded { background:#fff3db; color:#845408 }
+.excluded, .kept { font-size:13px; border-radius:var(--r-sm); padding:3px 7px; display:inline-block; color:var(--manual); background:var(--success-soft) }
+.excluded { background:var(--warning-soft); color:var(--warn) }
 .confirm { margin-top:20px; justify-content:space-between }
 .confirm label { margin:0 }
 .success, .hint, .import-error { padding:15px 18px; border-radius:11px; background:#e6f7ef; color:#156348; margin-top:16px }

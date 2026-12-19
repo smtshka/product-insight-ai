@@ -4,21 +4,25 @@
 .reports .heading { gap:16px }
 .back { padding:24px 0 0 }
 .back ~ .heading { margin-top:14px }
-.badge, .neutral, .assignment { display:inline-block; border-radius:8px; padding:5px 10px; font-size:13px }
-.badge { white-space:nowrap; background:#eeecff; color:#4939b6; font-weight:600 }
-.completed { color:#08604a; background:#ddf6ee }
-.failed, .partial { color:#98313b; background:#ffe9ed }
+.badge, .neutral, .assignment { display:inline-block; border-radius:var(--r-sm); padding:5px 10px; font-size:13px }
+.badge { white-space:nowrap; background:var(--accent-soft); color:var(--accent); font-weight:600 }
+.completed { color:var(--manual); background:var(--success-soft) }
+.failed, .partial { color:var(--danger); background:var(--danger-soft) }
 .reports small { font-size:13px }
-.overview { display:grid; grid-template-columns: minmax(0,2.7fr) repeat(3,1fr); align-items:center; gap:18px }
-.overview > div:not(.completion) { border-left:1px solid var(--line); padding-left:22px; font-size:24px }
-.completion span { display:block; font-size:13px; color:var(--muted); margin:3px 0 10px }
-progress { appearance:none; width:100%; display:block; height:7px; border:none; accent-color:var(--accent) }
+.overview { display:grid; grid-template-columns:minmax(0,3fr) repeat(3,minmax(0,1fr)); align-items:center; gap:16px; font-variant-numeric:tabular-nums }
+.overview > div:not(.completion) { border-left:1px solid var(--line); padding-left:20px; font-size:21px }
+.coverage-title { display:flex; align-items:baseline; gap:8px; justify-content:space-between }
+.overview .coverage-title h2 { font-size:17px; margin:0 }
+.coverage-title b { color:var(--accent); font-size:27px; line-height:1.15; white-space:nowrap }
+.completion strong { font-size:15px }
+.completion span { display:block; font-size:13px; color:var(--ink-2) }
+progress { appearance:none; width:100%; display:block; height:8px; margin:8px 0; border:none; accent-color:var(--accent) }
 progress::-webkit-progress-bar { background:#eeeefa; border-radius:5px }
 progress::-webkit-progress-value { background:var(--accent); border-radius:5px }
 .result-layout { margin-top:20px; display:grid; grid-template-columns: minmax(0, 36%) minmax(0,1fr); align-items:start; gap:20px }
 .reports h2 { font-size:22px; margin:0 0 12px }
 .reports section > p { font-size:14px; color:var(--muted) }
-.groups button { width:100%; display:block; border:1px solid var(--line); margin-top:12px; border-radius:13px; text-align:left; padding:13px 15px; font-size:15px }
+.groups button { width:100%; display:block; border:1px solid var(--line); margin-top:12px; border-radius:var(--r-md); text-align:left; padding:13px 15px; font-size:15px }
 .groups button:hover, .history button:hover { background:#f7f7ff }
 .groups button[aria-pressed=true] { border-color:#998af0; background:#f6f5ff }
 .groups button > span { display:flex; align-items:center; gap:14px; justify-content:space-between }
@@ -29,14 +33,25 @@ progress::-webkit-progress-value { background:var(--accent); border-radius:5px }
 .sources h2 span { padding:2px 9px; font-size:15px; color:var(--accent); background:#f0eeff; border-radius:16px }
 .filters, .assignments { display:flex; gap:7px; flex-wrap:wrap; align-items:center }
 .filters { margin:16px 0; gap:5px }
-.filters button, .neutral { padding:6px 11px; color:#535973; background:#f3f4f9; border-radius:10px; font-size:14px }
+.filters button, .neutral { padding:6px 11px; color:var(--ink-2); background:var(--bg); border-radius:var(--r-sm); font-size:14px }
+.filters button { min-height:var(--control-height) }
+.filters button[aria-pressed=false]:hover { color:var(--accent); background:var(--accent-soft) }
 .filters button[aria-pressed=true] { color:white; background:var(--accent) }
-.source-row { border-top:1px solid var(--line); display:grid; grid-template-columns:46px minmax(0,1fr); padding:18px 0; overflow-wrap:anywhere }
-.row-number { color:var(--muted); font-size:13px; padding-top:2px }
+.source-row {
+  border-top:1px solid var(--line); display:flex; flex-wrap:wrap; align-items:center;
+  justify-content:space-between; padding:8px 0 12px; overflow-wrap:anywhere; gap:4px;
+}
+.source-content { width:100%; min-width:0 }
+.row-number { color:var(--ink-2); font-weight:600; font-size:13px; font-variant-numeric:tabular-nums }
 .source-row p, .assignment span { white-space:pre-wrap }
-.assignments { margin-top:10px }
-.assignment { background:#f4f3fc; color:#4538a4 }
-.assignment span { display:block; color:#5f6174; margin-top:2px }
+.assignments { margin-top:8px; gap:6px 12px; align-items:flex-start }
+.assignments .manual { flex-basis:100% }
+.assignment {
+  flex:1 1 250px; min-width:0; border-left:2px solid #c8bffc; padding:0 10px;
+  color:var(--ink); font-size:14px; border-radius:0;
+}
+.assignment small { display:inline; margin-left:8px; font-weight:600 }
+.assignment span { display:block; color:var(--ink-2); margin-top:2px }
 .zero { text-align:center; margin:20px 0; padding:18px 8px; background:#f8f9fc; border-radius:10px }
 .history { padding:10px }
 .history button {
@@ -83,7 +98,7 @@ progress::-webkit-progress-value { background:var(--accent); border-radius:5px }
   .history svg { grid-column:1 }
   .history button > span { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 8px }
   .history small { margin:0 }
-  .source-row { grid-template-columns:1fr; gap:5px }
+  .coverage-title b { font-size:21px }
   .reports h2 { font-size:20px }
 }
 @media (max-width:370px) {

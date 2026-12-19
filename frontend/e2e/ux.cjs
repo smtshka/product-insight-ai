@@ -157,6 +157,15 @@ async function keyboardAndCard(browser) {
   await page.locator(".confirm input").check();
   await page.locator(".confirm .primary").click();
   await page.locator(".reports .completed").waitFor();
+  const coverage = page.getByRole("progressbar", { name: "Покрытие" });
+  assert.deepEqual(await coverage.evaluate(el => [el.value, el.max]), [9, 9]);
+  assert.match(await page.locator(".completion").innerText(), /100\s*%/);
+  assert.match(await page.locator(".completion").innerText(), /Точность оценивается отдельно/);
+  assert.match(await page.locator(".breakdown").innerText(), /один раз/);
+  assert.match(await page.locator(".groups > p").innerText(), /9 пригодных.*превышать 100\s*%/);
+  const multi = page.locator('.source-row[data-row="7"]');
+  assert.equal(await multi.locator(".assignment").count(), 2);
+  assert.equal(await multi.locator('[data-source="demo"]').count(), 2);
   await page.locator(".groups button").filter({ hasText: "Непонятен статус перевода" }).click();
   const editor = page.locator(".edit-action").first();
   await editor.press("Enter");
@@ -171,6 +180,17 @@ async function keyboardAndCard(browser) {
   const confirm = dialog.getByRole("button", { name: "Подтвердить" });
   await confirm.waitFor();
   assert(await confirm.isDisabled());
+  const observations = dialog.getByRole("region", { name: "Наблюдения и доказательства" });
+  const assumptions = dialog.getByRole("region", { name: "Предположения для проверки" });
+  assert.equal(await observations.getByRole("checkbox").count(), 2);
+  assert.equal(await observations.getByRole("textbox").count(), 0);
+  assert.equal(await assumptions.getByRole("textbox").count(), 2);
+  assert.match(await assumptions.innerText(), /Гипотеза ещё не проверена/);
+  assert.match(await observations.innerText(), /Числа рассчитаны программно/);
+  const source = observations.locator("summary").first();
+  await source.press("Enter");
+  assert.match(await observations.locator("details[open] p").innerText(), /Перевод отправлен/);
+  await source.press("Enter");
   assert.match(await hint.innerText(), /двух разных отзывов/);
   assert.equal(await confirm.getAttribute("aria-describedby"), "card-hint");
   assert.match(await dialog.locator(".observation p").first().textContent(), /22,2\u00a0%/);
@@ -201,6 +221,16 @@ async function keyboardAndCard(browser) {
   await confirm.click();
   await dialog.getByRole("button", { name: "Скачать TXT" }).waitFor();
   assert.match(await dialog.getByRole("status").innerText(), /Карточка подтверждена/);
+  assert.match(await assumptions.innerText(), /Гипотеза ещё не проверена/);
+  assert.equal(await observations.getByRole("checkbox", { checked: true }).count(), 2);
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth &&
+      document.documentElement.scrollWidth <= window.innerWidth));
+    for (const field of await assumptions.getByRole("textbox").all()) {
+      assert(await field.evaluate(el => el.scrollHeight <= el.clientHeight + 1), "Sample field text clipped");
+    }
+  }
   await page.keyboard.press("Escape");
   // Stress the layout with a long status and the maximum denominator, without creating 500 reviews.
   await page.route("**/api/v1/runs", async route => {
@@ -226,7 +256,7 @@ async function keyboardAndCard(browser) {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
   }
   await page.close();
-  console.log("PASS keyboard, modal focus, confirmation hints, history labels and width");
+  console.log("PASS keyboard, modal focus, coverage, evidence, untested hypothesis, confirmation and history");
 }
 
 (async () => {

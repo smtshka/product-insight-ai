@@ -137,13 +137,19 @@ const failures: Record<string,string> = {
 function Source({ row, issues, selected, edit }: {
   row: Review; issues: Issue[]; selected: string; edit?: () => void;
 }) {
+  const action = row.classified ? "Проверить и исправить" : "Разметить вручную";
   return <div className="source-row" data-row={row.source_row}>
     <span className="row-number">№ {row.source_row}</span>
-    <div>
+    {edit && !row.exclusion_reason && <button className="edit-action" onClick={edit}
+      aria-label={action + " · строка № " + row.source_row}>
+      {action} <Glyph name="arrow"/>
+    </button>}
+    <div className="source-content">
       <p><Highlight row={row} selected={selected}/></p>
       <div className="assignments">
         {row.problems.map(p => <div key={p.issue_id} className="assignment">
-          <strong>{issues.find(i => i.issue_id === p.issue_id)?.title}</strong> · {origins[p.source]}
+          <strong>{issues.find(i => i.issue_id === p.issue_id)?.title}</strong>
+          <small data-source={p.source}>{origins[p.source]}</small>
           <span>«{p.quote}»</span>
         </div>)}
         {row.reason && <span className={row.needs_review ? "excluded" : "neutral"}>{reasonLabel(row)}</span>}
@@ -153,8 +159,6 @@ function Source({ row, issues, selected, edit }: {
         {row.manual_at && <span className="manual">Ручное решение</span>}
         {row.duplicate_row && <span className="neutral">Копия строки {row.duplicate_row}</span>}
       </div>
-      {edit && !row.exclusion_reason && <button className="edit-action" onClick={edit}>
-        {row.classified ? "Проверить и исправить" : "Разметить вручную"}</button>}
     </div>
   </div>;
 }
@@ -224,10 +228,14 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
       </div>
       <section className="panel overview" data-revision={run.revision} aria-live="polite">
         <div className="completion">
-          <div><b>Разобрано {run.coverage.total_count} из {run.eligible_count} · {run.coverage.total_pct.toLocaleString("ru-RU")}&nbsp;%</b>
-            <span>{active(run) ? "Можно закрыть вкладку. Разбор продолжится на сервере." :
-              "Покрытие показывает полноту разбора. Точность оценивается отдельно."}</span></div>
+          <div className="coverage-title">
+            <h2>Покрытие</h2>
+            <b>{run.coverage.total_pct.toLocaleString("ru-RU")}&nbsp;%</b>
+          </div>
           <progress aria-label="Покрытие" max={run.eligible_count} value={run.coverage.total_count}/>
+          <strong>Разобрано {run.coverage.total_count} из {run.eligible_count}</strong>
+          <span>{active(run) ? "Можно закрыть вкладку. Разбор продолжится на сервере." :
+            "Покрытие показывает полноту разбора. Точность оценивается отдельно."}</span>
         </div>
         <div><small>Групп проблем</small><b>{run.groups.length}</b></div>
         <div><small>Требуют проверки</small><b>{run.needs_review_count}</b></div>

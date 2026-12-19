@@ -133,7 +133,8 @@ export function ReviewEditor({ initial, current, version, run, cancel, saved, re
   function attribution(p: Problem) {
     const same = current.problems.find(link =>
       link.issue_id === p.issue_id && link.start === p.start && link.end === p.end);
-    return sources[same?.source ?? "manual"];
+    const source = same?.source ?? "manual";
+    return <small data-source={source}>{sources[source]}</small>;
   }
 
   function assign(id: string) {
@@ -198,7 +199,7 @@ export function ReviewEditor({ initial, current, version, run, cancel, saved, re
       <h3>{conflict ? "Ваш вариант" : "Назначенные проблемы"}</h3>
       {problems.length === 0 && <p>Назначений нет. Добавьте проблему или выберите причину ниже.</p>}
       {problems.map(p => <div className="binding" key={p.issue_id}>
-        <div><b>{title(run.issues,p.issue_id)}</b> <small>{attribution(p)}</small>
+        <div><b>{title(run.issues,p.issue_id)}</b> {attribution(p)}
           <p>«{p.quote}»</p></div>
         <div className="actions">
           <button disabled={!valid || saving} onClick={() => assign(p.issue_id)}>Заменить цитату</button>

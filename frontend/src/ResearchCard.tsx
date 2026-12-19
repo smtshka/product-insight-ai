@@ -153,42 +153,47 @@ export function ResearchCard({ run, issueId, close, reload }: {
           setForm(inputs(card)); setConflict(false);
         }}>Взять сохранённую версию</button>
       </div>}
-      <div className="observation">
-        <b>Наблюдение</b>
+      <section className="observation" aria-labelledby="observations-title">
+        <h3 id="observations-title">Наблюдения и доказательства</h3>
         <p>{card.observation.replace(/(\d) %/g, "$1\u00a0%")}</p>
         <small>Разобрано {card.coverage.total_count} из {card.eligible_count} · Вручную {card.coverage.manual_count}</small>
+        {card.coverage.machine_count < card.eligible_count && <div className="conflict">
+          Неполная автоматическая обработка · {card.coverage.machine_count} из {card.eligible_count}.
+        </div>}
         <p className="provenance">Числа рассчитаны программно. {card.mode === "demo"
           ? "Автоматические назначения в демо-режиме получены по правилам."
           : "Автоматические назначения и цитаты предложены моделью."}</p>
-      </div>
-      {card.coverage.machine_count < card.eligible_count && <div className="conflict">
-        Неполная автоматическая обработка · {card.coverage.machine_count} из {card.eligible_count}.
-      </div>}
-      <h3>Подтверждающие цитаты · {ids.length} из {card.evidence.length}</h3>
-      <p>Проверьте смысл цитат по исходным отзывам.</p>
-      <div className="evidence-list">
-        {card.evidence.map(e => <div key={e.review_id}>
-          <label><input type="checkbox" checked={ids.includes(e.review_id)} disabled={busy}
-            onChange={event => change({ selected_review_ids: event.target.checked ?
-              [...ids, e.review_id] : ids.filter(id => id !== e.review_id) })}/>
-            <span>«{e.quote}»<small data-source={e.source}>Строка № {e.source_row} · {sources[e.source]}</small></span>
-          </label>
-          <details><summary>Исходный отзыв</summary><p>{e.original_text}</p></details>
-        </div>)}
-      </div>
-      <div className="research-fields">
-        <div>
-          <label htmlFor="hypothesis">Исследовательская гипотеза</label>
-          <textarea id="hypothesis" rows={3} disabled={busy} value={form.hypothesis}
-            onChange={e => change({ hypothesis: e.target.value })}/>
+        <div className="quote-heading">
+          <strong>Выбрано цитат · {ids.length} из {card.evidence.length}</strong>
+          <small>Сверьте смысл цитат с оригиналами.</small>
         </div>
-        <div>
-          <label htmlFor="question">Вопрос для исследования</label>
-          <textarea id="question" rows={3} disabled={busy} value={form.question}
-            onChange={e => change({ question: e.target.value })}/>
+        <div className="evidence-list">
+          {card.evidence.map(e => <div key={e.review_id}>
+            <label><input type="checkbox" checked={ids.includes(e.review_id)} disabled={busy}
+              onChange={event => change({ selected_review_ids: event.target.checked ?
+                [...ids, e.review_id] : ids.filter(id => id !== e.review_id) })}/>
+              <span>«{e.quote}»<small data-source={e.source}>Строка № {e.source_row} · {sources[e.source]}</small></span>
+            </label>
+            <details><summary>Исходный отзыв</summary><p>{e.original_text}</p></details>
+          </div>)}
         </div>
-      </div>
-      <p>Гипотезу предстоит проверить в исследовании.</p>
+      </section>
+      <section className="assumptions" aria-labelledby="assumptions-title">
+        <h3 id="assumptions-title">Предположения для проверки</h3>
+        <p id="hypothesis-note">Гипотеза ещё не проверена.</p>
+        <div className="research-fields">
+          <div>
+            <label htmlFor="hypothesis">Исследовательская гипотеза</label>
+            <textarea id="hypothesis" aria-describedby="hypothesis-note" rows={3} disabled={busy} value={form.hypothesis}
+              onChange={e => change({ hypothesis: e.target.value })}/>
+          </div>
+          <div>
+            <label htmlFor="question">Вопрос для исследования</label>
+            <textarea id="question" rows={3} disabled={busy} value={form.question}
+              onChange={e => change({ question: e.target.value })}/>
+          </div>
+        </div>
+      </section>
     </div>}
     <div className="edit-footer">
       {error && <div role="alert">{error} <button className="link" onClick={() => load()}>Обновить</button></div>}

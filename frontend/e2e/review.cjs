@@ -81,6 +81,8 @@ async function test(browser) {
     await row.screenshot({path: require("node:path").join(process.env.SCREENSHOT_DIR, "row-2.png")});
   }
   assert.match(await row.innerText(), /Вручную/);
+  assert.equal(await row.locator('.assignment [data-source="manual"]').innerText(), "Вручную");
+  assert.match(await row.innerText(), /Ручное решение/);
   const { items } = await get("/edits");
   assert.deepEqual(items.map(i => [i.before_json.reason, i.after_json.reason]),
     [[null, "outside_taxonomy"], ["outside_taxonomy", null]]);
