@@ -101,6 +101,9 @@ async function duplicates(browser) {
   const details = await page.request.get(new URL("/api/v1/runs/" + receipt.run_id, url).href);
   assert.equal((await details.json()).duplicate_policy, "keep_all");
   await page.locator(".reports .completed").waitFor();
+  assert.deepEqual(await page.locator(".totals b").allTextContents(), ["12", "11", "1", "2", "2"]);
+  assert.match(await page.locator(".totals").innerText(), /Учтено копий\s*2/);
+  assert.equal(await page.locator(".filters button").last().locator("b").innerText(), "1");
   await page.close();
   console.log("PASS duplicates invalidate preview, consent and fingerprint, keep_all 11/12");
 }
@@ -193,7 +196,7 @@ async function keyboardAndCard(browser) {
   await source.press("Enter");
   assert.match(await hint.innerText(), /двух разных отзывов/);
   assert.equal(await confirm.getAttribute("aria-describedby"), "card-hint");
-  assert.match(await dialog.locator(".observation p").first().textContent(), /22,2\u00a0%/);
+  assert.match(await observations.locator(".finding > p").first().textContent(), /22,2\u00a0%/);
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
   assert(await opener.evaluate(el => el === document.activeElement), "Card must return focus");
@@ -269,5 +272,7 @@ async function keyboardAndCard(browser) {
     await restoreFirstOnly(browser);
     await keyboardAndCard(browser);
     await require("./poll.cjs")(browser, open);
+    await require("./workspace.cjs")(browser);
+    await require("./mobile.cjs")(browser);
   } finally { await browser.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

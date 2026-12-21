@@ -8,7 +8,7 @@ type Evidence = {
   source: keyof typeof sources; start: number; end: number;
 };
 type Fields = { hypothesis: string; question: string; selected_review_ids: string[] };
-type Card = Fields & {
+export type Card = Fields & {
   mode: "demo" | "live";
   title: string; state: "draft" | "verified"; revision: number; observation: string;
   evidence: Evidence[]; coverage: Run["coverage"]; eligible_count: number;
@@ -41,6 +41,7 @@ export function ResearchCard({ run, issueId, close, reload }: {
 }) {
   const url = "/api/v1/runs/" + run.run_id + "/cards/" + issueId;
   const dialog = useRef<HTMLDialogElement>(null);
+  const pendingAction = useRef(false);
   const [card, setCard] = useState<Card>();
   const [form, setForm] = useState<Fields>();
   const [busy, setBusy] = useState(true);
@@ -91,8 +92,21 @@ export function ResearchCard({ run, issueId, close, reload }: {
     return () => controller.abort();
   }, [url]);
 
+  // The submit button is disabled during a request and may be replaced on success.
+  useLayoutEffect(() => {
+    if (busy || !pendingAction.current) return;
+    pendingAction.current = false;
+    const node = dialog.current!;
+    const target = node.querySelector<HTMLElement>('[role="alert"]') ??
+      node.querySelector<HTMLElement>(".primary:enabled") ??
+      node.querySelector<HTMLElement>(".card-feedback");
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "nearest" });
+  }, [busy]);
+
   async function apply(action: "draft" | "verified" | "export") {
     if (!form || !card || busy) return;
+    pendingAction.current = true;
     setBusy(true);
     setNotice("");
     setError("");
@@ -107,7 +121,6 @@ export function ResearchCard({ run, issueId, close, reload }: {
       if (response.status === 409) {
         const { error } = await response.json();
         await load(undefined, error.current_revision);
-        dialog.current?.scrollTo(0,0);
       } else if (!response.ok) {
         setError((await response.json()).error.message);
       } else if (action === "export") {
@@ -145,7 +158,8 @@ export function ResearchCard({ run, issueId, close, reload }: {
     </div>
     {card && form && <div className="edit-body">
       <small>{card.mode === "demo" ? "Демо-режим" : "Live · Модель"} · Версия {card.revision} · {card.state === "verified" ? "Подтверждена" : "Черновик"}</small>
-      {conflict && <div className="conflict" role="alert">
+      <h3 className="card-title">{card.title}</h3>
+      {conflict && <div className="conflict" role="alert" tabIndex={-1}>
         Данные изменились. В полях сохранён ваш вариант. Проверьте выбор цитат заново.
         <p>Сейчас сохранено · {card.hypothesis} · {card.question}</p>
         <p>Строки · {card.evidence.filter(e => card.selected_review_ids.includes(e.review_id)).map(e => e.source_row).join(", ") || "нет"}</p>
@@ -155,14 +169,6 @@ export function ResearchCard({ run, issueId, close, reload }: {
       </div>}
       <section className="observation" aria-labelledby="observations-title">
         <h3 id="observations-title">Наблюдения и доказательства</h3>
-        <p>{card.observation.replace(/(\d) %/g, "$1\u00a0%")}</p>
-        <small>Разобрано {card.coverage.total_count} из {card.eligible_count} · Вручную {card.coverage.manual_count}</small>
-        {card.coverage.machine_count < card.eligible_count && <div className="conflict">
-          Неполная автоматическая обработка · {card.coverage.machine_count} из {card.eligible_count}.
-        </div>}
-        <p className="provenance">Числа рассчитаны программно. {card.mode === "demo"
-          ? "Автоматические назначения в демо-режиме получены по правилам."
-          : "Автоматические назначения и цитаты предложены моделью."}</p>
         <div className="quote-heading">
           <strong>Выбрано цитат · {ids.length} из {card.evidence.length}</strong>
           <small>Сверьте смысл цитат с оригиналами.</small>
@@ -174,8 +180,19 @@ export function ResearchCard({ run, issueId, close, reload }: {
                 [...ids, e.review_id] : ids.filter(id => id !== e.review_id) })}/>
               <span>«{e.quote}»<small data-source={e.source}>Строка № {e.source_row} · {sources[e.source]}</small></span>
             </label>
-            <details><summary>Исходный отзыв</summary><p>{e.original_text}</p></details>
+            <details><summary>Исходный отзыв</summary><p>{Array.from(e.original_text).slice(0,e.start).join("")}<mark>{e.quote}</mark>{Array.from(e.original_text).slice(e.end).join("")}</p></details>
           </div>)}
+        </div>
+        <div className="finding">
+          <h4>Наблюдение</h4>
+          <p>{card.observation.replace(/(\d) %/g, "$1\u00a0%")}</p>
+          <small>Разобрано {card.coverage.total_count} из {card.eligible_count} · Вручную {card.coverage.manual_count}</small>
+          {card.coverage.machine_count < card.eligible_count && <div className="conflict">
+            Неполная автоматическая обработка · {card.coverage.machine_count} из {card.eligible_count}.
+          </div>}
+          <p className="provenance">Числа рассчитаны программно. {card.mode === "demo"
+            ? "Автоматические назначения в демо-режиме получены по правилам."
+            : "Автоматические назначения и цитаты предложены моделью."}</p>
         </div>
       </section>
       <section className="assumptions" aria-labelledby="assumptions-title">
@@ -196,9 +213,11 @@ export function ResearchCard({ run, issueId, close, reload }: {
       </section>
     </div>}
     <div className="edit-footer">
-      {error && <div role="alert">{error} <button className="link" onClick={() => load()}>Обновить</button></div>}
-      <div className="card-feedback" role="status">
+      {error && <div role="alert" tabIndex={-1}>{error} <button className="link" onClick={() => load()}>Обновить</button></div>}
+      <div className="card-feedback" role="status" tabIndex={-1}>
         {busy ? "Загрузка…" : notice && <span>{notice}</span>}
+        {card?.state === "verified" && !dirty && !busy &&
+          <div>При изменении состава группы, цитат или текста карточка вернётся в черновики. Для TXT снова потребуется подтверждение.</div>}
         <div id="card-hint">{!busy && hint}</div>
       </div>
       {card && form && <>

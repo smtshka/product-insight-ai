@@ -1,53 +1,53 @@
-.open-card {
-  display:block; min-height:var(--control-height); margin:14px 0; padding:10px 16px;
-  border-radius:var(--r-md); background:var(--accent-soft); color:var(--accent); font-weight:600; text-align:left;
-}
-.open-card:hover { background:#e2ddff }
-.editor.research { width:min(820px,94vw); scroll-padding:76px 0 106px }
+.open-card { margin-top:22px; font-size:14px }
+.editor.research { width:min(860px,96vw); scroll-padding:84px 0 152px }
 .research .edit-body { padding-block:12px 16px }
 .research .edit-head, .research .edit-footer { padding-block:10px }
 .research .edit-footer button { min-height:var(--control-height) }
-.research .edit-body section { padding:16px; border-radius:var(--r-md) }
+.research .edit-body section { padding:14px; border-radius:var(--r-md) }
 .research .edit-body h3 { margin:0 0 6px; font-size:17px }
 .research small { font-size:13px; margin:0 }
 .research small:not([data-source]) { color:var(--ink-2) }
 .research .observation { border:1px solid var(--accent); margin:10px 0 20px; background:var(--surface) }
 .observation h3 { color:var(--accent) }
-.observation > small { margin-top:4px }
-.reports .observation > p:first-of-type { font-size:15px; color:var(--ink) }
+.finding > small { margin-top:4px }
+.reports .finding > p:first-of-type { font-size:15px; color:var(--ink) }
 .research :is(.observation .provenance, .assumptions p) { font-size:13px; color:var(--ink-2) }
-.observation .provenance { margin-top:4px }
+.observation .provenance { margin-top:6px }
+.research .edit-body .card-title { font-size:18px; margin:4px 0 12px }
+.finding { border-top:1px solid var(--line); padding-top:12px; margin-top:12px }
+.finding h4 { margin:0 0 4px }
+.research #hypothesis-note { color:var(--warn); font-weight:550 }
 .quote-heading {
   display:flex; flex-wrap:wrap; gap:4px 12px; align-items:baseline;
   padding-top:10px; border-top:1px solid var(--line); margin:12px 0 8px;
 }
 .evidence-list {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px;
-  max-height:31dvh; overflow-y:auto;
+  max-height:max(215px,31dvh); overflow-y:auto; scroll-padding:6px;
 }
 .evidence-list > div {
   padding:10px 12px 6px; border-radius:var(--r-sm); border:1px solid var(--line); min-width:0;
 }
 .evidence-list > div:only-child { grid-column:1/-1 }
-.evidence-list > div:has(:checked) { background:var(--accent-soft); border-color:#c8bffc }
+.evidence-list > div:has(:checked) { background:var(--accent-soft); border-color:var(--accent) }
 .research .evidence-list label { display:flex; gap:8px; align-items:flex-start; font-size:15px; cursor:pointer; font-weight:550; margin:0; min-height:44px }
 .evidence-list input { accent-color:var(--accent); margin:2px 0 0; width:17px; height:17px; flex:none }
 .evidence-list span, .evidence-list p { white-space:pre-wrap; min-width:0 }
 .evidence-list details { margin-left:25px; font-size:13px }
-.evidence-list summary { color:var(--accent); cursor:pointer; width:fit-content; padding:4px 0 }
+.evidence-list summary { color:var(--accent); cursor:pointer; width:fit-content; padding:12px 0; min-height:44px }
 .evidence-list details p { padding:4px 0 8px; font-size:14px }
-.assumptions { background:var(--bg); border:1px dashed #8389a1 }
+.assumptions { background:var(--bg); border:1px dashed var(--field-line) }
 .research .edit-footer { flex-wrap:wrap }
 .card-feedback { flex:1 1 190px; color:var(--ink-2); font-size:14px }
-.card-feedback span { display:block; color:var(--manual) }
+.card-feedback span { display:block; color:var(--success) }
 .card-feedback:has(#card-hint:empty):not(:has(span)) { flex-basis:0 }
 .research-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin-top:12px }
 .research-fields label { margin:0; font-size:15px }
 .research-fields textarea { margin:6px 0 0; background:var(--surface); font-size:15px }
-.research .edit-footer [role=alert] { width:100%; color:#912841 }
+.research .edit-footer [role=alert] { width:100%; color:var(--danger) }
 .research textarea { resize:vertical; min-height:60px }
 @supports (field-sizing:content) {
-  .research-fields textarea { field-sizing:content; min-height:calc(3lh + 22px); max-height:10lh }
+  .research-fields textarea { field-sizing:content; min-height:calc(3lh + 22px); max-height:16lh }
 }
 .research .conflict { margin-top:10px }
 @media (max-width:760px) {
@@ -61,7 +61,16 @@
 }
 @media (max-width:620px) {
   .card-feedback { flex-basis:100% }
-  .editor.research { scroll-padding-bottom:146px }
-  .research .edit-footer { gap:8px }
+  .editor.research[open] {
+    display:flex; flex-direction:column; width:100%; height:100dvh; max-height:100dvh;
+    overflow:hidden; border-radius:0; margin:0; scroll-padding:0;
+  }
+  .research .edit-head,.research .edit-footer { flex:none; position:static }
+  .research .edit-body { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; scroll-padding:12px }
+  .research .edit-footer {
+    gap:8px; padding-bottom:max(10px,env(safe-area-inset-bottom));
+    max-height:38dvh; overflow-y:auto; overscroll-behavior:contain;
+  }
+  .research .card-feedback { font-size:13px }
   .research .edit-footer button { font-size:14px }
 }

@@ -3,7 +3,7 @@ import type { KeyboardEvent } from "react";
 import type { Issue, Review, Run } from "./RunScreen";
 
 export const reasons = { no_complaint: "Без жалобы", ambiguous: "Неоднозначно", outside_taxonomy: "Вне справочника" };
-export const sources = { manual: "Вручную", demo: "Демо", live: "Модель" };
+export const sources = { manual: "Вручную", demo: "Правила демо", live: "Модель" };
 export type Problem = { issue_id: string; start: number; end: number; quote: string; source: keyof typeof sources };
 export type Decision = { reason: keyof typeof reasons | null; problems: Problem[]; source_row: number };
 type CardHistory = {
@@ -41,15 +41,16 @@ function DecisionView({ state, issues }: { state: RecordState; issues: Issue[] }
 }
 
 export function EditLog({ edits, issues }: { edits: Edit[]; issues: Issue[] }) {
-  return <details className="edit-log panel">
+  return <details className="edit-log">
     <summary>История правок <span>{edits.length}</span></summary>
     {!edits.length && <p>Ручных изменений пока нет.</p>}
     {edits.slice().reverse().map(e => <div className="event" key={e.revision}>
       <b>{"title" in e.after_json ? "Карточка · " + e.after_json.title : "Строка № " + e.after_json.source_row}</b> · Версия {e.revision}
       <small>{new Date(e.created_at).toLocaleString("ru-RU")} · {e.actor}</small>
       <div className="compare">
-        <div><small>До правки</small><DecisionView issues={issues} state={e.before_json}/></div>
-        <div><small>После правки</small><DecisionView issues={issues} state={e.after_json}/></div>
+        <div><small>Было</small><DecisionView issues={issues} state={e.before_json}/></div>
+        <span aria-hidden="true">→</span>
+        <div><small>Стало</small><DecisionView issues={issues} state={e.after_json}/></div>
       </div>
     </div>)}
   </details>;
@@ -95,6 +96,7 @@ export function ReviewEditor({ initial, current, version, run, cancel, saved, re
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
+  const marker = useRef<HTMLDivElement>(null);
   const [problems, setProblems] = useState(initial.problems);
   const [reason, setReason] = useState(initial.reason);
   const [key, setKey] = useState("");
@@ -110,6 +112,10 @@ export function ReviewEditor({ initial, current, version, run, cancel, saved, re
   const quote = chars.slice(start, end).join("");
   const valid = start >= 0 && end > start && end-start <= 120 && !!quote.trim();
   const available = run.issues.filter(i => !problems.some(p => p.issue_id === i.issue_id));
+  const originalLink = (p: Problem) => initial.problems.find(link =>
+    link.issue_id === p.issue_id && link.start === p.start && link.end === p.end);
+  const dirty = reason !== initial.reason || problems.length !== initial.problems.length ||
+    problems.some(p => !originalLink(p));
 
   // Close before React detaches the dialog to restore focus to the edited row.
   useLayoutEffect(() => {
@@ -131,10 +137,9 @@ export function ReviewEditor({ initial, current, version, run, cancel, saved, re
   }
 
   function attribution(p: Problem) {
-    const same = current.problems.find(link =>
-      link.issue_id === p.issue_id && link.start === p.start && link.end === p.end);
-    const source = same?.source ?? "manual";
-    return <small data-source={source}>{sources[source]}</small>;
+    const same = originalLink(p);
+    return same ? <small data-source={same.source}>{sources[same.source]}</small> :
+      <small className="pending-link">Не сохранено</small>;
   }
 
   function assign(id: string) {
@@ -186,24 +191,32 @@ export function ReviewEditor({ initial, current, version, run, cancel, saved, re
           <DecisionView state={current} issues={run.issues} />
         </>}
       </div>}
-      <label htmlFor="evidence">Исходный отзыв</label>
-      <p>Выделите фрагмент, который подтверждает проблему. Проверьте его смысл в контексте отзыва.</p>
-      <textarea id="evidence" readOnly ref={input} value={original} rows={3}
-        onKeyDown={moveCaret} onKeyUp={capture} onMouseUp={capture}/>
+      <label htmlFor="evidence">Исходный отзыв <small>{chars.length} симв. · только чтение</small></label>
+      <p id="quote-guide">Выделите фрагмент в оригинале, затем замените цитату у нужной проблемы или добавьте назначение.</p>
+      <div className="original-range">
+        {/* Paint only the background on blur. The native textarea owns selection and scrolling. */}
+        <div ref={marker} className="range-marker" aria-hidden="true">
+          {valid ? <>{chars.slice(0,start).join("")}<mark>{quote}</mark>{chars.slice(end).join("")}</> : original}
+        </div>
+        <textarea id="evidence" readOnly ref={input} value={original} rows={3}
+          aria-describedby="quote-guide quote-size"
+          onScroll={e => { if (marker.current) marker.current.scrollTop = e.currentTarget.scrollTop; }}
+          onKeyDown={moveCaret} onKeyUp={capture} onMouseUp={capture}/>
+      </div>
       <div className="selection">
-        <span>{valid ? "Выделено " + (end-start) + " из 120 символов" :
-          end !== start ? "Нужно от 1 до 120 символов, включая текст" : "Фрагмент не выбран"}</span>
+        <span role="status" id="quote-size">Выделено {start < 0 || end < 0 ? "—" : end-start} · Лимит цитаты 120 симв.
+          {!valid && start !== end && <b> {end-start > 120 ? "Сократите выделение." : "Выберите непустой текст."}</b>}</span>
         {chars.length <= 120 && <button onClick={() => { input.current?.select(); capture(); }}>Выделить весь отзыв</button>}
       </div>
-      {valid && <div className="chosen">«{quote}»</div>}
+      {valid && <div className="chosen">Выделено · <mark>«{quote}»</mark></div>}
       <h3>{conflict ? "Ваш вариант" : "Назначенные проблемы"}</h3>
       {problems.length === 0 && <p>Назначений нет. Добавьте проблему или выберите причину ниже.</p>}
       {problems.map(p => <div className="binding" key={p.issue_id}>
-        <div><b>{title(run.issues,p.issue_id)}</b> {attribution(p)}
+        <div><b id={"issue-" + p.issue_id}>{title(run.issues,p.issue_id)}</b> {attribution(p)}
           <p>«{p.quote}»</p></div>
         <div className="actions">
-          <button disabled={!valid || saving} onClick={() => assign(p.issue_id)}>Заменить цитату</button>
-          <button disabled={saving} onClick={() => setProblems(problems.filter(x => x !== p))}>Удалить</button>
+          <button aria-describedby={"issue-" + p.issue_id} disabled={!valid || saving} onClick={() => assign(p.issue_id)}>Заменить цитату</button>
+          <button aria-describedby={"issue-" + p.issue_id} disabled={saving} onClick={() => setProblems(problems.filter(x => x !== p))}>Удалить</button>
         </div>
       </div>)}
       {!!available.length && <div className="attach">
@@ -222,9 +235,12 @@ export function ReviewEditor({ initial, current, version, run, cancel, saved, re
         <option value="ambiguous">{reasons.ambiguous}</option>
         <option value="outside_taxonomy">{reasons.outside_taxonomy}</option>
       </select>
-      {error && <div className="import-error" role="alert">{error}</div>}
+      {run.groups.some(g => g.card_state === "verified" && [...initial.problems, ...problems].some(p => p.issue_id === g.issue_id)) &&
+        <p className="reset-hint">Изменение назначения или цитаты снимет подтверждение затронутой карточки.</p>}
     </div>
     <div className="edit-footer">
+      {dirty && !saving && !error && <span className="unsaved" role="status">Изменено · не сохранено</span>}
+      {error && <div className="import-error" role="alert">{error}</div>}
       <button disabled={saving} onClick={cancel}>Отмена</button>
       <button className="primary" disabled={saving || waiting || (!problems.length && !reason)} onClick={submit}>
         {saving ? "Сохраняем…" : conflict ? "Применить мой вариант" : "Сохранить правку"}

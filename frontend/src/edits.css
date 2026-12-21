@@ -1,59 +1,78 @@
-.source-row mark { background:var(--accent-soft); color:inherit; border-bottom:1px solid #c8bffc }
-.edit-action, .selection button, .actions button { color:var(--accent); font-weight:600; padding:0; font-size:14px }
-.edit-action {
-  display:inline-flex; align-items:center; gap:6px; min-height:var(--control-height);
-  padding:6px 10px; background:var(--accent-soft); border-radius:var(--r-sm);
-}
+.edit-action,.selection button,.actions button { color:var(--accent); font-weight:580; padding:0; font-size:14px; min-height:44px }
+.editor .edit-footer button,.attach button,.editor select { min-height:var(--control-height) }
+.edit-action { display:inline-flex; align-items:center; gap:6px }
 .edit-action svg { width:16px; height:16px }
-.edit-action:hover { background:#e2ddff; color:var(--accent-hover) }
-.editor button:not(:disabled):hover { text-decoration:underline }
-.manual { color:var(--manual); font-size:13px; font-weight:600 }
-.reports .sources .change-notice { padding:12px; background:var(--success-soft); color:var(--manual); margin:0 0 15px; border-radius:var(--r-md) }
-.overview > .breakdown:not(.completion) { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:8px 24px; padding:14px 0 0; border:0; border-top:1px solid var(--line); font-size:14px; color:var(--ink-2) }
-.breakdown b { color:#24253b; margin-left:5px }
-.breakdown span:last-child { margin-left:auto; font-size:13px }
-.edit-log { margin:14px 0; padding:15px 25px; font-size:14px }
-.edit-log summary { cursor:pointer; font-weight:600; color:var(--accent) }
-.edit-log summary span { padding:2px 8px; background:#f0eeff; border-radius:10px }
-.edit-log > p { margin:15px 0 0; color:var(--muted) }
-.event { padding-top:16px; border-top:1px solid var(--line); margin-top:16px }
-.event > small { margin:2px 0 10px }
-.compare { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px }
-.compare > div { background:#f6f7fb; padding:13px 15px; border-radius:12px }
-.compare > div + div { background:#efedfceb }
+.edit-action:hover,.editor button:not(:disabled):hover { text-decoration:underline }
+.manual { color:var(--manual); font-weight:600 }
+.reports .sources .change-notice { padding:12px; background:var(--accent-soft); color:var(--success); margin:0 0 15px; border-radius:var(--r-md) }
+.edit-log { font-size:14px }
+.edit-log summary { cursor:pointer; font-weight:580; color:var(--accent); min-height:44px; padding:11px 2px; width:fit-content }
+.edit-log summary:hover { text-decoration:underline }
+.edit-log summary span { color:var(--ink); padding-left:6px }
+@media (min-width:921px) {
+  .edit-log:not([open]),.edit-log[open] summary { position:absolute; top:12px; right:var(--gutter) }
+}
+.edit-log > p { margin:12px 0; color:var(--ink-2) }
+.event { padding-top:14px; border-top:1px solid var(--line); margin-top:14px }
+.event > small { margin:2px 0 8px }
+.compare { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:12px }
+.compare > span { align-self:center; font-size:20px }
+.compare > div { background:var(--surface); padding:12px; border-radius:var(--r-md) }
+.compare > div:last-child { background:var(--accent-soft) }
 .decision { display:grid; gap:6px; overflow-wrap:anywhere }
 .decision p, .binding p, .chosen { white-space:pre-wrap }
 .decision small { display:inline; font-size:12px; margin-left:6px }
-.editor { box-sizing:border-box; width:min(660px,94vw); max-width:none; max-height:93dvh; margin:auto; padding:0; border:none; color:inherit; border-radius:var(--r-lg); box-shadow:0 18px 70px #17153830; font-size:15px; overscroll-behavior:contain }
-.editor::backdrop { background:#19183065 }
+.editor { box-sizing:border-box; width:min(620px,96vw); max-width:none; max-height:94dvh; margin:auto; padding:0; border:none; color:inherit; border-radius:var(--r-lg); scroll-padding:92px 0 130px; font-size:15px; overscroll-behavior:contain }
+.editor::backdrop { background:rgb(24 41 44 / .38) }
 body:has(.editor[open]) { overflow:hidden }
 .edit-head, .edit-footer, .attach, .actions, .selection { display:flex; align-items:center; gap:12px }
-.edit-head, .edit-footer { background:var(--surface); padding:16px 25px; position:sticky; z-index:1 }
+.edit-head, .edit-footer { background:var(--surface); padding:10px 24px; position:sticky; z-index:1 }
 .edit-head { justify-content:space-between; border-bottom:1px solid var(--line); top:0 }
 .edit-head h2 { margin:0 }
-.edit-head h2 span { color:var(--muted); font-weight:500; margin-left:4px }
+.edit-head h2 span { color:var(--ink-2); font-weight:500; margin-left:4px }
 .edit-head button { font-size:26px; border-radius:var(--r-sm); width:var(--control-height); height:var(--control-height); color:var(--ink-2); background:var(--bg); flex:none }
-.edit-body { padding:20px 25px; overflow-wrap:anywhere }
+.edit-body { padding:16px 24px; overflow-wrap:anywhere }
 .edit-body label, .edit-body h3 { font-weight:650; font-size:16px; display:block; margin-bottom:5px }
 .edit-body h3, .edit-body label:not(:first-child) { margin-top:19px }
-.edit-body > p { color:var(--muted); font-size:14px }
+.edit-body > p { color:var(--ink-2); font-size:14px }
 .editor textarea, .editor select { width:100%; min-width:0; padding:10px 12px; border-radius:var(--r-sm); font:inherit; color:inherit; background:var(--surface); border:1px solid var(--field-line) }
-.editor textarea { display:block; resize:vertical; margin:10px 0 5px; background:#fbfbff; font-size:16px; outline-color:var(--accent) }
-.editor textarea::selection { color:#211947; background:#dbd4ff }
-.editor :disabled { opacity:.55; cursor:not-allowed }
-.selection { justify-content:space-between; flex-wrap:wrap; color:var(--muted); font-size:13px; gap:3px }
-.chosen { margin-top:10px; background:#f1eeff; color:#4434a4; padding:8px 12px; border-radius:9px }
+.editor textarea { display:block; resize:vertical; margin:10px 0 5px; background:var(--surface); font-size:16px; outline-color:var(--focus) }
+.editor :disabled { opacity:1; cursor:not-allowed; color:var(--ink-2) }
+.editor .edit-body :disabled { background:var(--bg) }
+.original-range { position:relative; margin:10px 0 5px; background:var(--bg); border-radius:var(--r-sm) }
+.editor #evidence,.range-marker {
+  margin:0; font:400 16px/1.625 Inter, sans-serif; padding:10px 12px; border:0;
+  border-left:3px solid transparent; white-space:pre-wrap; overflow-wrap:break-word;
+  overflow-y:auto; scrollbar-gutter:stable; background:transparent;
+}
+.editor #evidence { position:relative; border-color:var(--field-line); resize:none; cursor:text; field-sizing:content; max-height:28dvh }
+.range-marker { position:absolute; inset:0; pointer-events:none; scrollbar-color:transparent transparent }
+.range-marker,.range-marker mark { color:transparent }
+.original-range:focus-within .range-marker { visibility:hidden }
+.range-marker::after { content:"\200b" }
+.binding .pending-link,.unsaved { color:var(--warn); font-size:13px }
+.binding:has(.pending-link) { border-left:3px dashed var(--warn) }
+.unsaved { margin-right:auto }
+.edit-body label[for=evidence] small { display:inline-block; margin-left:6px }
+.editor textarea::selection { color:var(--ink); background:var(--evidence) }
+.editor .edit-body .reset-hint,.selection b { display:block; margin-top:6px; color:var(--warn) }
+.edit-footer { flex-wrap:wrap }
+.edit-footer .import-error { flex-basis:100%; margin:0; padding:6px; font-size:13px }
+.editor .binding { padding-block:10px 0 }
+.binding:has([data-source=manual]) { border-left:3px solid var(--manual) }
+.selection { justify-content:space-between; flex-wrap:wrap; color:var(--ink-2); font-size:13px; gap:3px }
+.chosen { margin-top:10px; color:var(--ink); font-size:14px; overflow-wrap:anywhere }
 .binding { border:1px solid var(--line); border-radius:var(--r-md); padding:12px 14px; margin-top:9px; font-size:14px }
 .binding small { display:inline; margin-left:6px; white-space:nowrap; font-weight:600 }
 .binding p { margin:5px 0 8px }
-.actions button:last-child { color:var(--danger) }
+.actions button:last-child:enabled { color:var(--danger) }
 .attach { margin:12px 0 4px }
 .attach button { background:var(--accent-soft); color:var(--accent); font-weight:600; padding:11px 16px; border-radius:var(--r-sm); white-space:nowrap }
 .edit-footer { justify-content:flex-end; border-top:1px solid var(--line); bottom:0 }
-.conflict { color:var(--warn); background:var(--warning-soft); border:1px solid #f3dfb2; padding:14px; border-radius:var(--r-md); font-size:14px }
+.conflict { color:var(--warn); background:var(--warning-soft); border:1px solid var(--warn); padding:14px; border-radius:var(--r-md); font-size:14px }
 .conflict .decision { margin-top:7px }
 @media (max-width:760px) {
-  .breakdown span:last-child { margin-left:0 }
+  .compare > span { display:none }
   .compare { grid-template-columns:minmax(0,1fr) }
   .edit-head h2 { font-size:19px }
   .edit-body, .edit-head, .edit-footer { padding:14px }
@@ -63,4 +82,14 @@ body:has(.editor[open]) { overflow:hidden }
   .actions { flex-wrap:wrap; gap:12px }
   .selection button, .actions button { padding:5px 0 }
   .editor select { font-size:16px }
+  .editor .attach select { white-space:normal }
+  .editor { scroll-padding-bottom:180px }
+  .editor .edit-footer { gap:8px }
+  .unsaved { flex-basis:100% }
+}
+@media (max-height:620px), (max-width:380px) {
+  .editor .edit-footer,.editor .edit-head { position:static }
+  .editor { scroll-padding:12px }
+  .editor .edit-body { padding:12px }
+  .editor .edit-footer { padding:12px }
 }

@@ -115,6 +115,7 @@ function App() {
   }, [attempt]);
 
   return <>
+    <a className="skip" href="#main">К содержанию</a>
     <header><div className="wrap">
       <div className="brand"><span className="logo"><i /><i /><i /></span>Product Insight <b>AI</b></div>
       <div className="tabs" role="group" aria-label="Разделы">
@@ -124,7 +125,7 @@ function App() {
       </div>
       <div className="mode"><span />Демо-режим, не реальная работа модели</div>
     </div></header>
-    <main className="wrap">
+    <main className="wrap" id="main" tabIndex={-1}>
       <div hidden={page !== "import"}><ImportScreen onStart={openRun} /></div>
       {page === "history" && <History open={openRun} />}
       {page === "run" && <RunScreen key={runId} id={runId} back={() => setPage("history")} />}

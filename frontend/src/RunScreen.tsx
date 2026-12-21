@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { EditLog, ReviewEditor, reasonLabel, sources as origins } from "./ReviewEditor";
 import type { Decision, Edit, Result } from "./ReviewEditor";
 import "./edits.css";
-import { ResearchCard } from "./ResearchCard";
+import { ResearchCard, type Card } from "./ResearchCard";
 import { Glyph } from "./ImportScreen";
 
 const states = {
@@ -172,9 +172,12 @@ const failures: Record<string,string> = {
 function Source({ row, issues, selected, edit }: {
   row: Review; issues: Issue[]; selected: string; edit?: () => void;
 }) {
+  const primary = row.problems.find(p => p.issue_id === selected);
+  const links = primary ? [primary, ...row.problems.filter(p => p !== primary)] : row.problems;
   const action = row.classified ? "Проверить и исправить" : "Разметить вручную";
   return <div className="source-row" data-row={row.source_row}>
-    <span className="row-number">№ {row.source_row}</span>
+    <span className="row-number">Строка № {row.source_row}</span>
+    {primary && <small data-source={primary.source}>{origins[primary.source]}</small>}
     {edit && !row.exclusion_reason && <button className="edit-action" onClick={edit}
       aria-label={action + " · строка № " + row.source_row}>
       {action} <Glyph name="arrow"/>
@@ -182,12 +185,16 @@ function Source({ row, issues, selected, edit }: {
     <div className="source-content">
       <p><Highlight row={row} selected={selected}/></p>
       <div className="assignments">
-        {row.problems.map(p => <div key={p.issue_id} className="assignment">
-          <strong>{issues.find(i => i.issue_id === p.issue_id)?.title}</strong>
-          <small data-source={p.source}>{origins[p.source]}</small>
+        {links.map(p => <div key={p.issue_id} className="assignment">
+          {p === primary ? <strong>Цитата</strong> : <>
+            <strong>{primary && "Также · "}{issues.find(i => i.issue_id === p.issue_id)?.title}</strong>
+            <small data-source={p.source}>{origins[p.source]}</small>
+          </>}
           <span>«{p.quote}»</span>
         </div>)}
-        {row.reason && <span className={row.needs_review ? "excluded" : "neutral"}>{reasonLabel(row)}</span>}
+        {row.reason && <span className={row.needs_review ? "review-flag" : "neutral"}>
+          {row.needs_review && <strong>На проверку · </strong>}{reasonLabel(row)}
+        </span>}
         {row.status !== "succeeded" && <span className="excluded">{statuses[row.status]}
           {row.error_type && " · " + (failures[row.error_type] ?? "Сбой автоматического этапа")}
           {row.status === "invalid" && (row.exclusion_reason === "non_text" ? " · Не текст" : " · Пустая строка")}</span>}
@@ -198,17 +205,105 @@ function Source({ row, issues, selected, edit }: {
   </div>;
 }
 
+const pct = (n: number) => n.toLocaleString("ru-RU") + "\u00a0%";
+
+function QualityNote({ close }: { close: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useLayoutEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+  return (
+    <dialog className="editor quality" ref={dialog} aria-labelledby="quality-title" onClose={close}>
+      <div className="edit-head">
+        <h2 id="quality-title">Контрольный эксперимент 7B</h2>
+        <button aria-label="Закрыть" onClick={() => dialog.current?.close()}>×</button>
+      </div>
+      <div className="edit-body">
+        <p><strong>В демо работают правила.</strong> Отзывы не отправляются модели. Покрытие показывает,
+          для какой части пригодных строк есть решение.</p>
+        <h3>Отдельная проверка модели</h3>
+        <p>В эксперименте через Mozg AI модель openai/gpt-6-luna классифицировала 80 уникальных
+          синтетических отзывов. Результаты сравнили с утверждённой эталонной разметкой.</p>
+        <dl>
+          <dt>Верные назначения (TP)</dt><dd>69</dd>
+          <dt>Лишние (FP)</dt><dd>0</dd>
+          <dt>Пропущенные (FN)</dt><dd>3</dd>
+          <dt>Micro-Precision</dt><dd>100&nbsp;%</dd>
+          <dt>Micro-Recall</dt><dd>95,83&nbsp;%</dd>
+          <dt>Micro-F1</dt><dd>97,87&nbsp;%</dd>
+          <dt>Strict Exact Match</dt><dd>93,75&nbsp;%</dd>
+          <dt>Цитаты, одобренные владельцем</dt><dd>69/69</dd>
+        </dl>
+        <p>Для строгого совпадения должны совпасть все проблемы и причина отсутствия назначения, если она указана.
+          Эти результаты относятся только к контрольной выборке. Качество на реальных банковских
+          данных и экономию времени не измеряли.</p>
+      </div>
+    </dialog>
+  );
+}
+
+function CardPreview({ run, group, open }: {
+  run: Run; group: Run["groups"][number]; open: () => void;
+}) {
+  const { data: card, error } = usePolling(
+    signal => get<Card>("/" + run.run_id + "/cards/" + group.issue_id, signal), () => false, run.revision,
+  );
+  const stale = card && card.revision !== run.revision;
+  const selected = card?.evidence.filter(e => card.selected_review_ids.includes(e.review_id));
+  return <>
+    <h2>Карточка проблемы</h2>
+    <p className="card-state">{group.card_state === "verified" ? "Подтверждена" : "Черновик"} · Версия {run.revision}</p>
+    {error ? <p role="alert">{error}</p> : !card ? <p role="status">Загружаем карточку…</p> :
+      stale ? <p role="status">Данные изменились. Откройте карточку для сверки.</p> : <>
+        <div className="card-facts">
+          <h3>Выбрано цитат · {selected?.length} из {card.evidence.length}</h3>
+          {selected?.length ? <ul>{selected.map(e =>
+            <li key={e.review_id}>№ {e.source_row} · «{e.quote}»</li>)}</ul> :
+            <p>Сверьте фрагменты с оригиналами и выберите цитаты в карточке.</p>}
+          <h3>Наблюдение</h3>
+          <p>{card.observation.replace(/(\d) %/g, "$1\u00a0%")}</p>
+        </div>
+        <div className="proposal">
+          <h3>Гипотеза <small>Ещё не проверена</small></h3>
+          <p>{card.hypothesis || "Не заполнена"}</p>
+          <h3>Вопрос для исследования</h3>
+          <p>{card.question || "Не заполнен"}</p>
+        </div>
+      </>}
+    <button className="primary open-card" disabled={error === limitMessage} onClick={open}>
+      Открыть карточку
+    </button>
+  </>;
+}
+
 export function RunScreen({ id, back }: { id: string; back: () => void }) {
   const [filter, setFilter] = useState("");
+  const [expanded, setExpanded] = useState(false);
+  const [quality, setQuality] = useState(false);
   const sources = useRef<HTMLElement>(null);
   function showGroup(key: string) {
-    setFilter(filter === key ? "" : key);
-    if (window.matchMedia("(max-width: 900px)").matches) {
-      requestAnimationFrame(() => sources.current?.scrollIntoView({ block: "start" }));
-    }
+    setFilter(key);
+    setNotice("");
+    requestAnimationFrame(() => {
+      const area = sources.current;
+      if (!area) return;
+      area.focus({ preventScroll: true });
+      if (window.matchMedia("(max-width: 760px)").matches || area.getBoundingClientRect().top < 0)
+        area.scrollIntoView({ block: "start" });
+    });
   }
   const [editing, setEditing] = useState<{ row: Review; version: number }>();
   const [cardId, setCardId] = useState("");
+  const desk = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    // Keep the page behind the dialog stable while a new preview revision loads.
+    const pane = desk.current;
+    if (!cardId || !pane || !window.matchMedia("(max-width: 760px)").matches) return;
+    pane.style.minHeight = pane.offsetHeight + "px";
+    return () => { pane.style.removeProperty("min-height"); };
+  }, [cardId]);
   const [notice, setNotice] = useState("");
   const [refresh, setRefresh] = useState(0);
   const floor = useRef(0);
@@ -253,71 +348,105 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
     setEditing(undefined);
     reload(value.revision);
   }
+  const excluded = run && run.excluded_counts.invalid + run.excluded_counts.excluded_duplicate;
+  const duplicates = rows?.filter(row => row.duplicate_row != null).length;
+  const empty = rows?.filter(row => row.exclusion_reason === "empty").length;
+  const nonText = rows?.filter(row => row.exclusion_reason === "non_text").length;
+  const filters = [
+    { key: "", label: "Все строки", count: rows?.length },
+    { key: "check", label: "На проверку", count: run?.needs_review_count },
+    { key: "missing", label: "Без решения", count: run?.coverage.remaining_count },
+    { key: "excluded", label: "Исключённые", count: excluded },
+  ];
   const visible = rows?.filter(row => !filter || (filter === "check" ? row.needs_review :
     filter === "missing" ? !row.classified && !row.exclusion_reason :
     filter === "excluded" ? !!row.exclusion_reason : row.problems.some(p => p.issue_id === filter)));
-  return <div className="reports">
-    <button className="link back" onClick={back}>← История запусков</button>
-    {error && <div role="alert" className="import-error">{error}</div>}
-    {!run && !error && <p role="status">Загружаем разбор…</p>}
-    {run && <>
-      <div className="heading">
-        <div><h1>Переводы по номеру телефона</h1><p>{period(run)} · {run.duplicate_policy === "first_only"
-          ? "Только первые совпадения" : "С учётом копий"}</p></div>
-        <Badge run={run}/>
+  return <div className="reports workbench">
+    <div className="passport">
+      <div className="run-title">
+        <button className="back" onClick={back} aria-label="История запусков" title="История запусков">
+          <Glyph name="arrow"/>
+        </button>
+        {run && <><h1>Переводы по номеру телефона</h1><Badge run={run}/><span>{period(run)}</span></>}
       </div>
-      <section className="panel overview" data-revision={run.revision} aria-live="polite">
-        <div className="completion">
-          <div className="coverage-title">
-            <h2>Покрытие</h2>
-            <b>{run.coverage.total_pct.toLocaleString("ru-RU")}&nbsp;%</b>
+      {error && <div role="alert" className="import-error">{error}</div>}
+      {!run && !error && <p role="status">Загружаем разбор…</p>}
+      {run && <section className="overview" data-expanded={expanded} data-revision={run.revision} aria-label="Сведения о разборе">
+        <div className="totals">
+          <div><span>Строк <b>{rows?.length}</b></span><span>Пригодно <b>{run.eligible_count}</b></span>
+            <span>Пустых <b>{empty}</b></span>
+            {!!nonText && <span>Нетекстовых <b>{nonText}</b></span>}
           </div>
-          <progress aria-label="Покрытие" max={run.eligible_count} value={run.coverage.total_count}/>
-          <strong>Разобрано {run.coverage.total_count} из {run.eligible_count}</strong>
-          <span>{active(run) ? "Можно закрыть вкладку. Разбор продолжится на сервере." :
-            "Покрытие показывает полноту разбора. Точность оценивается отдельно."}</span>
+          <div><span>Дубликатов <b>{duplicates}</b></span>
+            <span>{run.duplicate_policy === "first_only" ? "Исключено копий" : "Учтено копий"} <b>{
+              run.duplicate_policy === "first_only" ? run.excluded_counts.excluded_duplicate : duplicates}</b></span>
+          </div>
         </div>
-        <div><small>Групп проблем</small><b>{run.groups.length}</b></div>
-        <div><small>Требуют проверки</small><b>{run.needs_review_count}</b></div>
-        <div><small>Исключено</small><b>{run.excluded_counts.invalid + run.excluded_counts.excluded_duplicate}</b></div>
-        <div className="breakdown">
-          <span>Автоматически <b>{run.coverage.machine_count} из {run.eligible_count} · {run.coverage.machine_pct.toLocaleString("ru-RU")}&nbsp;%</b></span>
-          <span>Вручную <b>{run.coverage.manual_count}</b></span>
-          <span>Без решения <b>{run.coverage.remaining_count}</b></span>
-          <span>Исправленные отзывы учитываются в общем итоге один раз.</span>
+        <div className="coverage" aria-live="polite">
+          <div className="completion">
+            <b>Покрытие</b>
+            <strong>{run.coverage.total_count} из {run.eligible_count} · {pct(run.coverage.total_pct)}</strong>
+            <progress aria-label="Покрытие" max={run.eligible_count} value={run.coverage.total_count}/>
+            {active(run) ? <span>Разбор продолжится после закрытия вкладки.</span> :
+              <button className="quality-link" aria-haspopup="dialog" onClick={() => setQuality(true)}>
+                Точность оценивается отдельно
+              </button>}
+          </div>
+          <div className="breakdown" id="coverage-details">
+            <span>Автоматически <b>{run.coverage.machine_count} из {run.eligible_count} · {pct(run.coverage.machine_pct)}</b></span>
+            <span>Вручную <b>{run.coverage.manual_count}</b></span>
+            <span>Исправленные отзывы учтены один раз.</span>
+          </div>
         </div>
-      </section>
-      {data?.edits && <EditLog edits={data.edits} issues={run.issues} />}
+        <div className="filters" role="group" aria-label="Отбор исходных строк">
+          {filters.map(f => <button key={f.key} aria-label={f.label} aria-pressed={filter === f.key}
+            aria-describedby={"count-" + f.key} onClick={() => showGroup(f.key)}>
+            {f.label} <b id={"count-" + f.key}>{f.count}</b>
+          </button>)}
+        </div>
+      </section>}
+      {run && <button className="passport-toggle" aria-controls="coverage-details" aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}>{expanded ? "Свернуть" : "Подробнее"}</button>}
+      {data?.edits && <EditLog edits={data.edits} issues={data.run.issues} />}
+    </div>
+    {run && <>
+      {quality && <QualityNote close={() => setQuality(false)}/>}
       {run.stop_reason && <p className="hint" role="alert">{run.stop_reason === "configuration_unavailable" ?
         "Исходная версия правил недоступна." : "Часть данных не удалось обработать."} Сохранённые результаты доступны ниже.</p>}
       {editing && current && <ReviewEditor initial={editing.row} current={current}
         version={editing.version} run={run} cancel={() => setEditing(undefined)} saved={saved} reload={reload} syncError={error} />}
       {cardId && <ResearchCard run={run} issueId={cardId} close={() => setCardId("")} reload={reload}/>}
       <div className="result-layout">
-        <section className="panel groups">
-          <h2 id="groups-title">Группы проблем</h2>
-          <p>Доли рассчитаны от {run.eligible_count} пригодных отзывов. Один отзыв может входить в несколько групп, поэтому сумма долей может превышать 100&nbsp;%.</p>
+        <section className="groups" aria-labelledby="groups-title">
+          <h2 id="groups-title" tabIndex={-1}>Группы проблем <span>{run.groups.length}</span></h2>
           {run.groups.length === 0 && <p className="zero">{active(run) ? "Ожидаем результаты…" :
             run.coverage.total_count === 0 ? "Нет успешных результатов." : "В текущей разметке нет назначенных проблем."}</p>}
           {run.groups.map(group => <button key={group.issue_id} aria-pressed={filter === group.issue_id}
-            onClick={() => showGroup(group.issue_id)}>
-            <small>{group.category}{group.card_state === "verified" && " · Подтверждена"}</small>
-            <span><b>{group.title}</b><strong>{group.count}</strong></span>
-            <span className="bar-line"><span><i style={{width: group.share_pct + "%"}}/></span>
-              {group.share_pct.toLocaleString("ru-RU")}&nbsp;%</span>
+            onClick={() => showGroup(filter === group.issue_id ? "" : group.issue_id)}>
+            <small>{group.category}{group.card_state === "verified" && " · Карточка подтверждена"}</small>
+            <span>{pct(group.share_pct)}</span>
+            <b>{group.title}</b><strong>{group.count}</strong>
           </button>)}
+          <p className="denominator">Доли от {run.eligible_count} пригодных отзывов. Один отзыв может входить в несколько групп.
+            Сумма долей может превышать 100&nbsp;%. Частота не задаёт приоритет.</p>
         </section>
-        <section className="panel sources" ref={sources}>
-          <h2>{selected?.title ?? "Исходные отзывы"} {visible && <span>{visible.length}</span>}</h2>
-          {selected && <p>{selected.definition}</p>}
-          {selected && !active(run) && <button className="open-card" onClick={() => {
-            setNotice(""); setCardId(selected.issue_id);
-          }}>Карточка проблемы · {selected.card_state === "verified" ? "Подтверждена" : "Черновик"} →</button>}
-          <div className="filters">
-            {[["","Все строки"],["check","На проверку"],["missing","Без решения"],["excluded","Исключённые"]].map(([value,label]) =>
-              <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
-          </div>
+        <section className="sources" ref={sources} tabIndex={-1} aria-labelledby="source-title">
           <a className="jump" href="#groups-title">↑ К группам</a>
+          <h2 id="source-title">{selected?.title ?? (filter ? filters.find(f => f.key === filter)?.label : "Исходные отзывы")}
+            {!selected && <span>{visible?.length}</span>}</h2>
+          {filter === "missing" && <p className="definition">
+            Пригодные строки без автоматического или ручного решения. «Без жалобы» и «На проверку»
+            уже получили решение. Исключённые строки сюда не входят.
+          </p>}
+          {selected && <>
+            <p className="definition">{selected.definition}</p>
+            <div className="source-summary"><b>Исходные отзывы</b>
+              <strong>{selected.count} из {run.eligible_count} · {pct(selected.share_pct)}</strong></div>
+          </>}
+          {filter && <div className="return-links">
+            <button onClick={() => showGroup("")}>Все строки</button>
+            {selected && !active(run) && <a href="#desk">К карточке ↓</a>}
+          </div>}
           {notice && <p className="change-notice" role="status">{notice}</p>}
           {!visible ? <p role="status">Обновляем строки…</p> :
             visible.length === 0 ? <p className="zero">Нет отзывов по этому фильтру.</p> :
@@ -326,7 +455,35 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
                   setNotice(""); setEditing({ row, version: run.revision });
                 }}/>)}
         </section>
+        <section className="desk" id="desk" ref={desk} tabIndex={-1} aria-label="Рабочая область">
+          {selected && !active(run) ?
+            <CardPreview key={selected.issue_id} run={run} group={selected}
+              open={() => { setNotice(""); setCardId(selected.issue_id); }}/> :
+            <>
+              <h2>Проверка разметки</h2>
+              {active(run) ? <p role="status">Проверить назначения и открыть карточку можно после окончания разбора.</p> :
+                <>
+                  {run.needs_review_count > 0 && <div className="queue-note">
+                    <h3>На проверку <span>{run.needs_review_count}</span></h3>
+                    <p>Неоднозначные жалобы или проблемы вне справочника.</p>
+                    <button className="link" onClick={() => showGroup("check")}>Показать отзывы</button>
+                  </div>}
+                  <h3>Как читать выделение</h3>
+                  <p><mark>Маркер</mark> показывает границы цитаты. Проверьте, подтверждает ли она назначенную проблему.</p>
+                  <div className="legend">
+                    <small data-source={run.mode}>{origins[run.mode]}</small>
+                    <small data-source="manual">Вручную</small>
+                  </div>
+                  <h3>Карточка проблемы</h3>
+                  <p>{run.groups.length ? "Выберите группу, чтобы изучить доказательства и подготовить карточку." :
+                    "Для карточки нужна группа. Проверьте назначения в исходных отзывах."}</p>
+                  <a className="jump" href="#groups-title">К группам</a>
+                </>}
+            </>}
+        </section>
       </div>
+      <footer className="work-note">Числа рассчитаны программно. {run.mode === "demo" ?
+        "Автоматические назначения получены по правилам демо." : "Автоматические назначения предложены моделью."}</footer>
     </>}
   </div>;
 }

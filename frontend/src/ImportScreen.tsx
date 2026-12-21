@@ -20,19 +20,19 @@ export function Glyph({ name }: { name: keyof typeof paths }) {
 function Sheets() {
   return <svg className="sheets" viewBox="0 0 148 92" fill="none" aria-hidden="true">
     <g transform="rotate(-13 55 42)">
-      <rect x="26" y="12" width="57" height="66" rx="8" fill="#ddd8ff" stroke="#ada1f3"/>
-      <path d="M37 27h35m-35 9h35m-35 9h20" stroke="#998be3" strokeWidth="3" strokeLinecap="round"/>
+      <rect x="26" y="12" width="57" height="66" rx="8" fill="var(--accent-soft)" stroke="var(--accent)"/>
+      <path d="M37 27h35m-35 9h35m-35 9h20" stroke="var(--accent)" strokeWidth="3" strokeLinecap="round"/>
     </g>
     <g transform="rotate(8 85 45)">
-      <path d="M64 6h35l16 16v51a8 8 0 0 1-8 8H64a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8" fill="white" stroke="#8675db" strokeWidth="1.6"/>
-      <path d="M99 6v11q0 5 5 5h11" fill="#e1dcff" stroke="#8675db" strokeWidth="1.6"/>
-      <rect x="67" y="31" width="36" height="33" rx="3" fill="#e8e5ff"/>
-      <path d="M67 39h36v-5q0-3-3-3H70q-3 0-3 3z" fill="#8976ed"/>
+      <path d="M64 6h35l16 16v51a8 8 0 0 1-8 8H64a8 8 0 0 1-8-8V14a8 8 0 0 1 8-8" fill="white" stroke="var(--accent)" strokeWidth="1.6"/>
+      <path d="M99 6v11q0 5 5 5h11" fill="var(--accent-soft)" stroke="var(--accent)" strokeWidth="1.6"/>
+      <rect x="67" y="31" width="36" height="33" rx="3" fill="var(--accent-soft)"/>
+      <path d="M67 39h36v-5q0-3-3-3H70q-3 0-3 3z" fill="var(--accent)"/>
       <path d="M79 39v25m12-25v25M67 47h36m-36 8h36" stroke="#fff" strokeWidth="2"/>
     </g>
-    <circle cx="111" cy="68" r="18" fill="#5745cd" stroke="#f8f7ff" strokeWidth="3"/>
+    <circle cx="111" cy="68" r="18" fill="var(--accent)" stroke="var(--surface)" strokeWidth="3"/>
     <path d="M111 75V61m-6 6 6-6 6 6" stroke="white" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
-    <path d="m18 13 1.5 5L25 20l-5.5 2-1.5 5-2-5-5-2 5-2zM131 32l1 4 4 1-4 1-1 4-1-4-4-1 4-1z" fill="#a89afc"/>
+    <path d="m18 13 1.5 5L25 20l-5.5 2-1.5 5-2-5-5-2 5-2zM131 32l1 4 4 1-4 1-1 4-1-4-4-1 4-1z" fill="var(--evidence)"/>
   </svg>;
 }
 
@@ -226,7 +226,7 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
         </div> : <>
           <button type="button" className="sample" disabled={!!busy || !expires} onClick={sample}>
             <Glyph name="table"/>
-            <span>Попробовать на примере<small>Синтетические отзывы о переводах по номеру телефона · CSV</small></span>
+            <span>Попробовать на примере<small>CSV с синтетическими отзывами о переводах</small></span>
             <Glyph name="arrow"/>
           </button>
           <button type="button" className={"drop" + (drag ? " over" : "")} disabled={!!busy || !expires}
