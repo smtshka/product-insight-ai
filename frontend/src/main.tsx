@@ -18,7 +18,7 @@ type Issue = {
   question: string;
 };
 
-type Catalog = { version: string; mode: "demo"; items: Issue[] };
+type Catalog = { version: string; mode: "demo" | "live"; items: Issue[] };
 
 const paths = {
   search: "M19 19l-4-4 M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0",
@@ -106,7 +106,7 @@ function App() {
       .then(async response => {
         if (!response.ok) throw Error();
         const data = await response.json();
-        if (data.mode !== "demo" || !Array.isArray(data.items)) throw Error();
+        if (!["demo", "live"].includes(data.mode) || !Array.isArray(data.items)) throw Error();
         setCatalog(data);
       })
       .catch(() => setFailed(true))
@@ -123,10 +123,13 @@ function App() {
         <button aria-pressed={page === "history" || page === "run"} onClick={() => setPage("history")}><Glyph name="clock" />История</button>
         <button aria-pressed={page === "catalog"} onClick={() => setPage("catalog")}><Glyph name="book" />Справочник</button>
       </div>
-      <div className="mode"><span />Демо-режим, не реальная работа модели</div>
+      <div className="mode"><span />{!catalog ? "Проверяем режим…" : catalog.mode === "live"
+        ? "Live · Mozg AI · платная обработка" : "Демо-режим, не реальная работа модели"}</div>
     </div></header>
     <main className="wrap" id="main" tabIndex={-1}>
-      <div hidden={page !== "import"}><ImportScreen onStart={openRun} /></div>
+      <div hidden={page !== "import"}>{catalog ? <ImportScreen mode={catalog.mode} onStart={openRun} />
+        : failed ? <div role="alert">Не удалось проверить режим. <button onClick={() => retry(attempt + 1)}>Повторить</button></div>
+        : <p role="status">Загружаем настройки…</p>}</div>
       {page === "history" && <History open={openRun} />}
       {page === "run" && <RunScreen key={runId} id={runId} back={() => setPage("history")} />}
       <div hidden={page !== "catalog"}>

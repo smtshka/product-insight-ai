@@ -56,7 +56,8 @@ function suggestedColumn(columns: string[]) {
 const labels = { empty: "Пустая строка", non_text: "Не текст", excluded_duplicate: "Копия" };
 const actions = { headers: "Читаем файл…", preview: "Проверяем строки…", confirm: "Сверяем файл…" };
 
-export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
+export function ImportScreen({ onStart, mode }: { onStart: (id: string) => void; mode: "demo" | "live" }) {
+  const live = mode === "live";
   const requestId = useRef("");
   const input = useRef<HTMLInputElement>(null);
   const target = useRef<HTMLDivElement>(null);
@@ -91,7 +92,12 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
     try {
       const response = await fetch("/api/v1/session", { cache: "no-store" });
       if (!response.ok) throw Error();
-      const when = new Date((await response.json()).expires_at);
+      const session = await response.json();
+      if (session.mode !== mode) {
+        setError("Режим обработки изменился. Обновите страницу.");
+        return;
+      }
+      const when = new Date(session.expires_at);
       setExpires(when.toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }));
     } catch { setError("Сессия недоступна. Проверьте подключение и повторите попытку."); }
   }
@@ -119,10 +125,11 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
         body.append("data_confirmed", "true");
         requestId.current ||= crypto.randomUUID();
         body.append("request_id", requestId.current);
-        body.append("expected_mode", "demo");
+        body.append("expected_mode", mode);
       }
       const response = await fetch(step === "confirm" ? "/api/v1/runs" : "/api/v1/preview", {
-        method: "POST", headers: { "X-Product-Insight": "1" }, body,
+        method: "POST", headers: { "X-Product-Insight": "1",
+          ...(live && step === "confirm" && consent ? { "X-Confirm-Mozg": "paid" } : {}) }, body,
       });
       const data = await response.json();
       if (!response.ok) {
@@ -241,6 +248,8 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
           </button>
         </>}
         <p className="notice"><Glyph name="shield"/>Используйте только синтетические отзывы без персональных данных.</p>
+        {live && <p className="notice">Предпросмотр локальный. При запуске тексты пригодных отзывов
+          и номера строк отправятся в Mozg AI (openai/gpt-6-luna). При исчерпании лимита разбор остановится.</p>}
         {window.location.hostname.endsWith(".onrender.com") && (
           <p className="notice"><Glyph name="clock"/>После простоя запуск может занять около минуты.
             Сессия действует 24 часа. Демо-база доступна 30 дней с момента её создания.
@@ -308,8 +317,9 @@ export function ImportScreen({ onStart }: { onStart: (id: string) => void }) {
             : !result.can_confirm ? <p className="hint">{result.eligible_count ? "Укажите обе даты и обновите предпросмотр." : "Нет пригодных отзывов. Выберите другой столбец или файл."}</p> :
               <div className="confirm">
                 <label><input type="checkbox" checked={consent} disabled={!!busy} onChange={e => setConsent(e.target.checked)} />
-                  Подтверждаю, что все отзывы синтетические</label>
-                <button className="primary" disabled={!consent || !!busy} onClick={() => submit("confirm")}>Запустить разбор <Glyph name="arrow"/></button>
+                  Подтверждаю, что все отзывы синтетические{live && " и разрешаю их платную обработку в Mozg AI"}</label>
+                <button className="primary" disabled={!consent || !!busy} onClick={() => submit("confirm")}>
+                  {live ? "Запустить через Mozg AI" : "Запустить разбор"} <Glyph name="arrow"/></button>
               </div>}
         </>}
     </div>

@@ -1,7 +1,15 @@
+x-client: &client
+  image: ${COMPOSE_PROJECT_NAME}-app:local
+  pull_policy: never
+
+x-connection: &connection
+  POSTGRES_DB: ${POSTGRES_DB:-insight}
+  POSTGRES_HOST: db
+
 services:
   db:
     image: postgres:17-bookworm
-    environment: &database
+    environment:
       POSTGRES_DB: ${POSTGRES_DB:-insight}
       POSTGRES_USER: ${POSTGRES_USER:-insight}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -13,19 +21,46 @@ services:
       timeout: 3s
       retries: 20
 
-  app:
-    build: .
+  roles:
+    <<: *client
+    command: ["python", "-m", "backend.local_roles", "bootstrap"]
     environment:
-      <<: *database
-      POSTGRES_HOST: db
+      <<: *connection
+      POSTGRES_USER: ${POSTGRES_USER:-insight}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      MIGRATION_PASSWORD: ${MIGRATION_PASSWORD:-}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+  migrate:
+    <<: *client
+    command: ["python", "-m", "backend.local_roles", "migrate"]
+    environment:
+      <<: *connection
+      POSTGRES_USER: insight_migrator
+      POSTGRES_PASSWORD: ${MIGRATION_PASSWORD:-}
+    depends_on:
+      roles:
+        condition: service_completed_successfully
+
+  app:
+    <<: *client
+    build: .
+    command: ["python", "-m", "uvicorn", "backend.app.main:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      <<: *connection
+      POSTGRES_USER: insight_app
+      POSTGRES_PASSWORD: ${APP_DB_PASSWORD:-}
       APP_MODE: demo
       APP_ORIGIN: ${APP_ORIGIN:-}
       SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-24}
       LLM_CALLS_PER_RUN: ${LLM_CALLS_PER_RUN:-120}
       LLM_CALLS_PER_DAY: ${LLM_CALLS_PER_DAY:-480}
     depends_on:
-      db:
-        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     ports:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
     healthcheck:

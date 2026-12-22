@@ -15,10 +15,10 @@ jobs:
       POSTGRES_PORT: "55438"
       RUN_DB_TESTS: "1"
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: "3.12"
       - name: Проверить отслеживаемые файлы и хеши 7B
@@ -29,7 +29,7 @@ jobs:
         run: |
           python -m pip install -r backend/requirements.txt
           python -m pip check
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: 24
           package-manager-cache: false
@@ -44,13 +44,21 @@ jobs:
           password="$(openssl rand -hex 24)"
           echo "::add-mask::$password"
           export POSTGRES_PASSWORD="$password"
+          migration="$(openssl rand -hex 24)"
+          runtime="$(openssl rand -hex 24)"
+          echo "::add-mask::$migration"
+          echo "::add-mask::$runtime"
+          export MIGRATION_PASSWORD="$migration" APP_DB_PASSWORD="$runtime"
           dc=(docker compose -f compose.yaml -f compose.control.yaml)
           "${dc[@]}" up -d --build --wait --wait-timeout 120
           curl -fsS http://127.0.0.1:8000/ | grep -q 'id="root"'
           python ci/check_restart.py
-          "${dc[@]}" exec -T -e RUN_DB_TESTS=1 app python -m pytest -p no:cacheprovider -q backend/tests --tb=short | tee "$RUNNER_TEMP/backend.txt"
+          "${dc[@]}" exec -T -e CHECK_COMPOSE_ROLES=1 app python -m pytest -p no:cacheprovider -q backend/tests/compose_roles.py --tb=short | tee "$RUNNER_TEMP/roles.txt"
+          # Fixtures create isolated schemas. Never give these permissions to the API.
+          unset MIGRATION_PASSWORD APP_DB_PASSWORD
+          python -m pytest -p no:cacheprovider -q backend/tests --tb=short | tee "$RUNNER_TEMP/backend.txt"
           python -m pytest -p no:cacheprovider -q evaluation ci --tb=short | tee "$RUNNER_TEMP/offline.txt"
-          if grep -Eq '[0-9]+ (skipped|xfailed|xpassed)' "$RUNNER_TEMP/backend.txt" "$RUNNER_TEMP/offline.txt"; then
+          if grep -Eq '[0-9]+ (skipped|xfailed|xpassed)' "$RUNNER_TEMP/roles.txt" "$RUNNER_TEMP/backend.txt" "$RUNNER_TEMP/offline.txt"; then
             echo 'В обязательных проверках обнаружены пропуски'
             exit 1
           fi

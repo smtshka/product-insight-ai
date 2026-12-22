@@ -24,3 +24,13 @@ def test_workflow_masks_temporary_password_and_keeps_it_local():
     source = (Path(__file__).resolve().parents[1] / ".github/workflows/checks.yml").read_text(encoding="utf-8")
     assert "GITHUB_ENV" not in source
     assert source.index("::add-mask::$password") < source.index('export POSTGRES_PASSWORD="$password"')
+
+
+def test_ci_keeps_ddl_fixtures_outside_runtime():
+    source = (Path(__file__).resolve().parents[1] / ".github/workflows/checks.yml").read_text(encoding="utf-8")
+    for variable in ("migration", "runtime"):
+        assert source.index(f"::add-mask::${variable}") < source.index("export MIGRATION_PASSWORD")
+    assert "CHECK_COMPOSE_ROLES=1 app python -m pytest" in source
+    assert "backend/tests/compose_roles.py" in source
+    assert "exec -T -e RUN_DB_TESTS=1 app" not in source
+    assert 'unset MIGRATION_PASSWORD APP_DB_PASSWORD' in source

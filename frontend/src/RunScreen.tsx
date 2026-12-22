@@ -11,7 +11,7 @@ const states = {
 };
 type Entry = {
   run_id: string; created_at: string; period_from: string; period_to: string;
-  status: keyof typeof states; eligible_count: number; revision: number; mode: "demo";
+  status: keyof typeof states; eligible_count: number; revision: number; mode: "demo" | "live";
   coverage: {
     machine_count: number; manual_count: number; total_count: number; remaining_count: number;
     machine_pct: number; total_pct: number;
@@ -22,6 +22,7 @@ type Entry = {
 };
 export type Issue = { issue_id: string; title: string; category: string; definition: string };
 export type Run = Entry & {
+  budget?: { call_limit: number; used_calls: number; reserved_calls: number; confirmed_tokens: number; on_hold: boolean } | null;
   groups: (Issue & { count: number; share_pct: number; card_state: 'verified' | 'draft' })[];
   issues: Issue[]; needs_review_count: number;
   excluded_counts: { invalid: number; excluded_duplicate: number };
@@ -134,14 +135,14 @@ export function History({ open }: { open: (id: string) => void }) {
   );
   return <div className="reports">
     <div className="heading"><div><h1>История запусков</h1>
-      <p>Разборы текущей сессии · Демо-режим</p></div></div>
+      <p>Разборы текущей сессии</p></div></div>
     {error && <div role="alert" className="import-error">{error}</div>}
     {!data && !error && <p role="status">Загружаем историю…</p>}
     {data && (data.length === 0 ?
       <div className="message">Здесь появятся запуски после подтверждения файла в разделе «Импорт отзывов».</div> :
       <div className="panel history">{data.map(run =>
         <button key={run.run_id} onClick={() => open(run.run_id)}>
-          <b>Переводы по номеру телефона</b>
+          <b>Переводы по номеру телефона{run.mode === "live" && " · Live"}</b>
           <span><small>Дата запуска</small>{created(run)}</span>
           <span><small>Период отзывов</small>{period(run)}</span>
           <span><small>Разобрано</small>{run.coverage.total_count} из {run.eligible_count}</span>
@@ -165,7 +166,9 @@ function Highlight({ row, selected }: { row: Review; selected: string }) {
 }
 
 const failures: Record<string,string> = {
-  configuration_unavailable: "Недоступны правила", invalid_output: "Ошибка результата",
+  configuration_unavailable: "Настройки обработки недоступны", invalid_output: "Ошибка результата",
+  payment_required: "Проверьте баланс Mozg AI", usage_unknown: "Расход неизвестен, требуется сверка",
+  rate_limited: "Ограничение частоты запросов", provider_error: "Ошибка провайдера",
   lease_expired: "Истёк срок обработки", run_budget: "Лимит запуска", daily_budget: "Дневной лимит",
 };
 
@@ -207,7 +210,7 @@ function Source({ row, issues, selected, edit }: {
 
 const pct = (n: number) => n.toLocaleString("ru-RU") + "\u00a0%";
 
-function QualityNote({ close }: { close: () => void }) {
+function QualityNote({ close, mode }: { close: () => void; mode: Entry["mode"] }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const node = dialog.current!;
@@ -221,7 +224,8 @@ function QualityNote({ close }: { close: () => void }) {
         <button aria-label="Закрыть" onClick={() => dialog.current?.close()}>×</button>
       </div>
       <div className="edit-body">
-        <p><strong>В демо работают правила.</strong> Отзывы не отправляются модели. Покрытие показывает,
+        <p>{mode === "live" ? <strong>Этот разбор использует Mozg AI.</strong> :
+          <><strong>В демо работают правила.</strong> Отзывы не отправляются модели.</>} Покрытие показывает,
           для какой части пригодных строк есть решение.</p>
         <h3>Отдельная проверка модели</h3>
         <p>В эксперименте через Mozg AI модель openai/gpt-6-luna классифицировала 80 уникальных
@@ -410,9 +414,13 @@ export function RunScreen({ id, back }: { id: string; back: () => void }) {
       {data?.edits && <EditLog edits={data.edits} issues={data.run.issues} />}
     </div>
     {run && <>
-      {quality && <QualityNote close={() => setQuality(false)}/>}
-      {run.stop_reason && <p className="hint" role="alert">{run.stop_reason === "configuration_unavailable" ?
-        "Исходная версия правил недоступна." : "Часть данных не удалось обработать."} Сохранённые результаты доступны ниже.</p>}
+      {quality && <QualityNote mode={run.mode} close={() => setQuality(false)}/>}
+      {run.mode === "live" && run.budget && <p role="status">Live · Mozg AI · Вызовы за запуск с учётом повторов
+        {" "}{run.budget.used_calls} из {run.budget.call_limit} · В резерве {run.budget.reserved_calls}
+        {" "}· Подтверждено токенов {run.budget.confirmed_tokens}
+        {run.budget.on_hold && " · Новые запросы заблокированы до сверки."}</p>}
+      {run.stop_reason && <p className="hint" role="alert">
+        {failures[run.stop_reason] ?? "Часть данных не удалось обработать"}. Сохранённые результаты доступны ниже.</p>}
       {editing && current && <ReviewEditor initial={editing.row} current={current}
         version={editing.version} run={run} cancel={() => setEditing(undefined)} saved={saved} reload={reload} syncError={error} />}
       {cardId && <ResearchCard run={run} issueId={cardId} close={() => setCardId("")} reload={reload}/>}
